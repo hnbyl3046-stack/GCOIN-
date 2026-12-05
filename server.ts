@@ -1,0 +1,121 @@
+import 'dotenv/config';
+import http from 'http';
+import path from 'path';
+import express from 'express';
+import { createServer as createViteServer } from 'vite';
+import { eq } from 'drizzle-orm';
+import { db } from './src/db/index.ts';
+import { users } from './src/db/schema.ts';
+import { ensureSystemInitialized } from './src/server/bootstrap.ts';
+import { getPlatformSettingsRow } from './src/server/ledger.ts';
+import { initWebSocketHub } from './src/server/realtime.ts';
+import { authRouter } from './src/server/routes/authRoutes.ts';
+import { financeRouter } from './src/server/routes/financeRoutes.ts';
+import { marketRouter } from './src/server/routes/marketRoutes.ts';
+import { ecosystemRouter } from './src/server/routes/ecosystemRoutes.ts';
+import { adminRouter } from './src/server/routes/adminRoutes.ts';
+import { processDueScheduledTransfers } from './src/server/services/ecosystemService.ts';
+
+const PORT = Number(process.env.PORT || 3000);
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+async function startServer() {
+  const app = express();
+  const httpServer = http.createServer(app);
+
+  // Attach WebSocket Hub on /ws
+  initWebSocketHub(httpServer);
+
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '2mb' }));
+
+  // Baseline security headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    next();
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', service: 'gcoin-wallet', ts: Date.now() });
+  });
+
+  app.get('/api/public/info', async (_req, res) => {
+    try {
+      await ensureSystemInitialized();
+      const settings = await getPlatformSettingsRow();
+      const adminCheck = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.role, 'super_admin'))
+        .limit(1);
+      res.json({
+        appName: settings.appName,
+        logoUrl: settings.logoUrl,
+        telegramChannelUrl: settings.telegramChannelUrl,
+        supportUrl: settings.supportUrl,
+        hasAdmin: adminCheck.length > 0,
+      });
+    } catch (err) {
+      console.error('Public info error:', err);
+      res.status(503).json({ error: 'System initializing' });
+    }
+  });
+
+  // Domain API Routes
+  app.use('/api/auth', authRouter);
+  app.use('/api', financeRouter);
+  app.use('/api', marketRouter);
+  app.use('/api', ecosystemRouter);
+  app.use('/api/admin', adminRouter);
+
+  // Background Scheduled Transfers Worker (runs every 60s when running)
+  const workerTimer = setInterval(() => {
+    processDueScheduledTransfers().catch((err) => {
+      console.error('Scheduled transfer worker error:', err);
+    });
+  }, 60_000);
+  workerTimer.unref();
+
+  if (!IS_PROD) {
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        ws: { server: httpServer },
+        ...(process.env.DISABLE_HMR === 'true' ? { hmr: false } : {}),
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  // Centralized error handler
+  app.use(
+    (
+      err: Error,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      console.error('Unhandled API error:', err);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  );
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`Gcoin Wallet server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Fatal server startup failure:', err);
+  process.exit(1);
+});

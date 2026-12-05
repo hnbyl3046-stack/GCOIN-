@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.gc-card {
+  @apply bg-white dark:bg-[#131A26] rounded-[24px] border border-[#ECEEF2] dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(16,24,40,0.04)];
+}
+
+.gc-hero-pastel {
+  @apply bg-gradient-to-br from-[#FBF8EE] via-[#FAFBF8] to-[#EFFAF5] dark:from-[#1A1A22] dark:via-[#141923] dark:to-[#0F1F1B] rounded-[24px] border border-[#ECEEF2] dark:border-slate-800 shadow-[0_4px_16px_-6px_rgba(16,24,40,0.06)];
+}
+
+.gc-btn-gold {
+  @apply bg-gradient-to-b from-[#F5C518] to-[#D4A007] text-[#1A1600] font-bold rounded-full shadow-sm hover:brightness-105 active:scale-[0.99] transition disabled:opacity-45 disabled:cursor-not-allowed;
+}
+
+.gc-btn-gold-soft {
+  @apply bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-400 font-semibold rounded-full hover:bg-[#EFE6CF] dark:hover:bg-amber-500/25 transition;
+}
+
+.gc-pill-track {
+  @apply bg-[#F1F3F5] dark:bg-slate-800/90 p-1 rounded-full;
+}
+
+.gc-pill-active {
+  @apply bg-[#9A7209] text-white font-bold rounded-full shadow-xs;
+}
+
+.gc-input {
+  @apply w-full min-h-[48px] rounded-2xl border border-[#E5E7EB] dark:border-slate-700 bg-[#F8F9FB] dark:bg-slate-900 px-4 text-sm text-[#111827] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#9A7209]/25 focus:border-[#9A7209] transition;
+}
+
+.gc-sheet-backdrop {
+  @apply fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4;
+}
+
+.gc-sheet {
+  @apply w-full md:max-w-lg bg-white dark:bg-[#131A26] rounded-t-[28px] md:rounded-[28px] border-t md:border border-[#ECEEF2] dark:border-slate-800 p-5 pb-8 md:pb-6 max-h-[90vh] overflow-y-auto shadow-2xl;
+}
+
+.ios-glass {
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

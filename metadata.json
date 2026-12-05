@@ -1,0 +1,6 @@
+{
+  "name": "Gcoin Wallet",
+  "description": "Complete Financial Ecosystem & Exchange Pro powered by GCO (1 GCO = 1 USD) with multi-currency wallets, double-entry ledger, Exchange Pro, liquidity pools, P2P Escrow, smart treasuries, and Master Admin governance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
