@@ -140,8 +140,8 @@ export const CoinDetailView: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Chart & OHLC */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="gc-card p-5 space-y-4">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="gc-card p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <CoinAvatar
@@ -179,29 +179,30 @@ export const CoinDetailView: React.FC = () => {
                 onTimeframeChange={setTimeframe}
                 hasRealTrades={detail?.hasRealTrades ?? false}
                 isNative={coin.isNative}
+                embedded
               />
 
               {/* 2x2 OHLC Grid */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-2.5 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
                   <p className="text-[11px] text-[#6B7280]">الافتتاح</p>
                   <p className="font-mono-num text-sm font-bold text-[#111827] dark:text-white mt-0.5">
                     {formatNum(openPrice, 4)} GCO
                   </p>
                 </div>
-                <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
+                <div className="p-2.5 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
                   <p className="text-[11px] text-[#6B7280]">الإغلاق</p>
                   <p className="font-mono-num text-sm font-bold text-[#111827] dark:text-white mt-0.5">
                     {formatNum(closePrice, 4)} GCO
                   </p>
                 </div>
-                <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
+                <div className="p-2.5 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
                   <p className="text-[11px] text-[#6B7280]">الأعلى</p>
                   <p className="font-mono-num text-sm font-bold text-[#10B981] mt-0.5">
                     {formatNum(highPrice, 4)} GCO
                   </p>
                 </div>
-                <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
+                <div className="p-2.5 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
                   <p className="text-[11px] text-[#6B7280]">الأدنى</p>
                   <p className="font-mono-num text-sm font-bold text-red-500 mt-0.5">
                     {formatNum(lowPrice, 4)} GCO

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { BarChart2, CandlestickChart as CandleIcon, LineChart, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { CandlestickChart as CandleIcon, LineChart, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { formatNum } from './ui/PagePrimitives.tsx';
 
 export interface CandlePoint {
@@ -18,6 +18,7 @@ interface Props {
   onTimeframeChange: (tf: string) => void;
   hasRealTrades?: boolean;
   isNative?: boolean;
+  embedded?: boolean;
 }
 
 const TIMEFRAMES: Array<{ id: string; label: string }> = [
@@ -75,9 +76,9 @@ function formatChartTime(ts: number, timeframe: string): string {
 
 function formatFullTime(ts: number): string {
   const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(
+    d.getHours()
+  ).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 export const CandlestickChart: React.FC<Props> = ({
@@ -87,12 +88,13 @@ export const CandlestickChart: React.FC<Props> = ({
   onTimeframeChange,
   hasRealTrades = false,
   isNative = false,
+  embedded = false,
 }) => {
   const [chartMode, setChartMode] = useState<'candles' | 'line'>('candles');
   const [showMA, setShowMA] = useState(true);
   const [showBB, setShowBB] = useState(false);
   const [showVol, setShowVol] = useState(true);
-  const [showRSI, setShowRSI] = useState(true);
+  const [showRSI, setShowRSI] = useState(false);
   const [showMACD, setShowMACD] = useState(false);
   const [visibleCount, setVisibleCount] = useState<number>(36);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -107,8 +109,8 @@ export const CandlestickChart: React.FC<Props> = ({
     const closes = visibleCandles.map((c) => c.close);
     const ma7 = calcSMA(closes, Math.min(7, Math.max(2, closes.length)));
     const ma25 = calcSMA(closes, Math.min(25, Math.max(4, closes.length)));
-    const sma20 = calcSMA(closes, Math.min(20, Math.max(4, closes.length)));
     const periodLen = Math.min(20, Math.max(4, closes.length));
+    const sma20 = calcSMA(closes, periodLen);
     const bbUpper: Array<number | null> = [];
     const bbLower: Array<number | null> = [];
     closes.forEach((_, idx) => {
@@ -134,21 +136,21 @@ export const CandlestickChart: React.FC<Props> = ({
     return { ma7, ma25, bbUpper, bbLower, rsi, macdLine, signalLine, macdHist };
   }, [visibleCandles]);
 
-  // SVG Layout Geometry
-  const width = 780;
-  const height = 290;
-  const padLeft = 14;
-  const padRight = 78; // right Y-axis price column like Binance / TradingView
-  const padTop = 16;
-  const padBottom = 26;
+  // Responsive SVG geometry matched to mobile & desktop without vertical gaps
+  const width = 640;
+  const height = 270;
+  const padLeft = 10;
+  const padRight = 64;
+  const padTop = 10;
+  const padBottom = 22;
   const chartW = width - padLeft - padRight;
-  const volHeight = showVol ? 46 : 0;
-  const pricePlotH = height - padTop - padBottom - (showVol ? volHeight + 10 : 0);
+  const volHeight = showVol ? 38 : 0;
+  const pricePlotH = height - padTop - padBottom - (showVol ? volHeight + 8 : 0);
 
   const rawMin = visibleCandles.length > 0 ? Math.min(...visibleCandles.map((c) => c.low)) : 1;
   const rawMax = visibleCandles.length > 0 ? Math.max(...visibleCandles.map((c) => c.high)) : 1;
   const rawSpan = rawMax - rawMin;
-  const margin = rawSpan < 1e-8 ? Math.max(rawMax * 0.002, 0.0005) : rawSpan * 0.12;
+  const margin = rawSpan < 1e-8 ? Math.max(rawMax * 0.002, 0.0005) : rawSpan * 0.1;
   const minPrice = Math.max(0.000001, rawMin - margin);
   const maxPrice = rawMax + margin;
   const priceSpan = Math.max(maxPrice - minPrice, 1e-8);
@@ -157,8 +159,8 @@ export const CandlestickChart: React.FC<Props> = ({
   const yForPrice = (p: number) =>
     padTop + ((maxPrice - p) / priceSpan) * pricePlotH;
 
-  const stepX = visibleCandles.length > 0 ? chartW / visibleCandles.length : 20;
-  const candleW = Math.max(4, Math.min(14, stepX * 0.64));
+  const stepX = visibleCandles.length > 0 ? chartW / visibleCandles.length : 18;
+  const candleW = Math.max(4, Math.min(12, stepX * 0.66));
   const xForIdx = (idx: number) => padLeft + idx * stepX + stepX / 2;
 
   const latestCandle = visibleCandles.at(-1);
@@ -169,9 +171,6 @@ export const CandlestickChart: React.FC<Props> = ({
       : Math.max(0, visibleCandles.length - 1);
   const activeCandle = visibleCandles[activeIdx];
 
-  const periodHigh = visibleCandles.length > 0 ? Math.max(...visibleCandles.map((c) => c.high)) : 1;
-  const periodLow = visibleCandles.length > 0 ? Math.min(...visibleCandles.map((c) => c.low)) : 1;
-  const periodVol = visibleCandles.reduce((acc, c) => acc + c.volume, 0);
   const periodChangePct =
     firstCandle && latestCandle && firstCandle.open > 0
       ? ((latestCandle.close - firstCandle.open) / firstCandle.open) * 100
@@ -187,7 +186,6 @@ export const CandlestickChart: React.FC<Props> = ({
   const isUpLatest = (latestCandle?.close ?? 1) >= (latestCandle?.open ?? 1);
   const activeMa7 = stats.ma7[activeIdx];
   const activeMa25 = stats.ma25[activeIdx];
-
   const latestRsi = stats.rsi[activeIdx] ?? stats.rsi.filter((v): v is number => v !== null).at(-1);
   const latestMacd = stats.macdLine[activeIdx] ?? stats.macdLine.at(-1);
 
@@ -208,148 +206,91 @@ export const CandlestickChart: React.FC<Props> = ({
     setHoverIndex(idx);
   };
 
-  // RSI Path
   const rsiPoints = stats.rsi
     .map((v, idx) => {
       if (v === null) return null;
-      const y = 6 + ((100 - v) / 100) * 44;
+      const y = 6 + ((100 - v) / 100) * 40;
       return `${xForIdx(idx).toFixed(1)},${y.toFixed(1)}`;
     })
     .filter(Boolean)
     .join(' ');
 
-  // MACD bounds
   const macdMaxAbs = Math.max(
     1e-6,
     ...stats.macdLine.map((v) => Math.abs(v)),
     ...stats.signalLine.map((v) => Math.abs(v)),
     ...stats.macdHist.map((v) => Math.abs(v))
   );
-  const yForMacd = (v: number) => 28 - (v / macdMaxAbs) * 22;
+  const yForMacd = (v: number) => 26 - (v / macdMaxAbs) * 20;
 
   return (
-    <div className="rounded-[24px] bg-[#0B0E11] border border-[#1E2329] text-slate-100 p-3.5 sm:p-4 space-y-3 shadow-lg">
-      {/* Top Crypto Pair & 24h Metrics Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2329] pb-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-extrabold text-white font-mono-num tracking-tight">
-                {isNative ? 'GCO / USD' : `${symbol} / GCO`}
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                  isNative
-                    ? 'bg-emerald-500/15 text-[#0ECB81]'
-                    : hasRealTrades
-                    ? 'bg-[#F0B90B]/15 text-[#F0B90B]'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                {isNative
-                  ? 'ربط مستقر 1:1 USD'
-                  : hasRealTrades
-                  ? 'سوق مباشر'
-                  : 'سعر مرجعي'}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2.5 mt-1">
-              <span
-                className={`text-xl font-extrabold font-mono-num ${
-                  isUpLatest ? 'text-[#0ECB81]' : 'text-[#F6465D]'
-                }`}
-              >
-                {formatNum(currentPrice, decimals)}
-              </span>
-              <span
-                className={`text-xs font-bold font-mono-num px-1.5 py-0.5 rounded ${
-                  periodChangePct > 0.001
-                    ? 'bg-[#0ECB81]/15 text-[#0ECB81]'
-                    : periodChangePct < -0.001
-                    ? 'bg-[#F6465D]/15 text-[#F6465D]'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-                dir="ltr"
-              >
-                {periodChangePct >= 0 ? '+' : ''}
-                {periodChangePct.toFixed(2)}%
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Period High / Low / Volume Strip */}
-        <div className="grid grid-cols-3 gap-4 text-[11px] font-mono-num">
-          <div>
-            <p className="text-slate-400 text-[10px]">أعلى سعر</p>
-            <p className="font-bold text-slate-100 mt-0.5">{formatNum(periodHigh, decimals)}</p>
-          </div>
-          <div>
-            <p className="text-slate-400 text-[10px]">أدنى سعر</p>
-            <p className="font-bold text-slate-100 mt-0.5">{formatNum(periodLow, decimals)}</p>
-          </div>
-          <div>
-            <p className="text-slate-400 text-[10px]">حجم التداول</p>
-            <p className="font-bold text-[#F0B90B] mt-0.5">{formatNum(periodVol, 2)}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Timeframes + Chart Mode + Zoom + Technical Indicator Controls */}
+    <div className={embedded ? 'space-y-2.5' : 'gc-card p-4 space-y-2.5'}>
+      {/* Row 1: Pair + Status + Mode & Zoom */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 bg-[#161A1E] p-1 rounded-xl overflow-x-auto no-scrollbar">
-          {TIMEFRAMES.map((tf) => (
-            <button
-              key={tf.id}
-              type="button"
-              onClick={() => onTimeframeChange(tf.id)}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition whitespace-nowrap ${
-                timeframe === tf.id
-                  ? 'bg-[#F0B90B] text-[#0B0E11]'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {tf.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white font-mono-num">
+            {isNative ? 'GCO / USD' : `${symbol} / GCO`}
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              isNative
+                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#10B981]'
+                : hasRealTrades
+                ? 'bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300'
+                : 'bg-[#F1F3F5] dark:bg-slate-800 text-[#6B7280] dark:text-slate-300'
+            }`}
+          >
+            {isNative ? 'سعر ثابت 1 دولار' : hasRealTrades ? 'تداول مباشر' : 'سعر مرجعي'}
+          </span>
+          <span
+            dir="ltr"
+            className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num ${
+              periodChangePct > 0.001
+                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#10B981]'
+                : periodChangePct < -0.001
+                ? 'bg-red-50 dark:bg-red-500/15 text-[#EF4444]'
+                : 'bg-[#F1F3F5] dark:bg-slate-800 text-[#6B7280] dark:text-slate-300'
+            }`}
+          >
+            {periodChangePct >= 0 ? '+' : ''}
+            {periodChangePct.toFixed(2)}%
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <div className="flex items-center bg-[#161A1E] p-0.5 rounded-lg">
+        <div className="flex items-center gap-1.5">
+          <div className="gc-pill-track flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => setChartMode('candles')}
-              title="شموع يابانية"
-              className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition ${
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition ${
                 chartMode === 'candles'
-                  ? 'bg-[#2B3139] text-[#F0B90B]'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'gc-pill-active'
+                  : 'text-[#6B7280] dark:text-slate-300'
               }`}
             >
-              <CandleIcon className="w-3.5 h-3.5" />
+              <CandleIcon className="w-3 h-3" />
               <span>شموع</span>
             </button>
             <button
               type="button"
               onClick={() => setChartMode('line')}
-              title="مخطط خطي"
-              className={`px-2 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 transition ${
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition ${
                 chartMode === 'line'
-                  ? 'bg-[#2B3139] text-[#F0B90B]'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'gc-pill-active'
+                  : 'text-[#6B7280] dark:text-slate-300'
               }`}
             >
-              <LineChart className="w-3.5 h-3.5" />
+              <LineChart className="w-3 h-3" />
               <span>خطي</span>
             </button>
           </div>
 
-          <div className="flex items-center bg-[#161A1E] p-0.5 rounded-lg">
+          <div className="flex items-center bg-[#F1F3F5] dark:bg-slate-800 rounded-full p-0.5">
             <button
               type="button"
               onClick={() => setVisibleCount((c) => Math.max(14, c - 8))}
               title="تكبير"
-              className="p-1 text-slate-400 hover:text-white"
+              className="p-1.5 text-[#6B7280] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
@@ -357,7 +298,7 @@ export const CandlestickChart: React.FC<Props> = ({
               type="button"
               onClick={() => setVisibleCount((c) => Math.min(candles.length || 36, c + 8))}
               title="تصغير"
-              className="p-1 text-slate-400 hover:text-white"
+              className="p-1.5 text-[#6B7280] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
@@ -365,7 +306,7 @@ export const CandlestickChart: React.FC<Props> = ({
               type="button"
               onClick={() => setVisibleCount(36)}
               title="إعادة ضبط"
-              className="p-1 text-slate-400 hover:text-white"
+              className="p-1.5 text-[#6B7280] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white"
             >
               <RotateCcw className="w-3 h-3" />
             </button>
@@ -373,24 +314,42 @@ export const CandlestickChart: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Indicators Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      {/* Row 2: Timeframes */}
+      <div className="gc-pill-track flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+        {TIMEFRAMES.map((tf) => (
+          <button
+            key={tf.id}
+            type="button"
+            onClick={() => onTimeframeChange(tf.id)}
+            className={`px-2.5 py-1 text-[11px] rounded-full transition whitespace-nowrap flex-1 ${
+              timeframe === tf.id
+                ? 'gc-pill-active'
+                : 'text-[#6B7280] dark:text-slate-300 font-semibold hover:text-[#111827] dark:hover:text-white'
+            }`}
+          >
+            {tf.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Row 3: Compact Indicator Toggles + Dynamic OHLCV Readout */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1 flex-wrap">
           {[
-            { id: 'MA', label: 'MA(7/25)', active: showMA, toggle: () => setShowMA((v) => !v) },
-            { id: 'BB', label: 'BOLL', active: showBB, toggle: () => setShowBB((v) => !v) },
+            { id: 'MA', label: 'المتوسط', active: showMA, toggle: () => setShowMA((v) => !v) },
+            { id: 'BB', label: 'بولينجر', active: showBB, toggle: () => setShowBB((v) => !v) },
             { id: 'VOL', label: 'الحجم', active: showVol, toggle: () => setShowVol((v) => !v) },
-            { id: 'RSI', label: 'RSI(14)', active: showRSI, toggle: () => setShowRSI((v) => !v) },
+            { id: 'RSI', label: 'RSI', active: showRSI, toggle: () => setShowRSI((v) => !v) },
             { id: 'MACD', label: 'MACD', active: showMACD, toggle: () => setShowMACD((v) => !v) },
           ].map((ind) => (
             <button
               key={ind.id}
               type="button"
               onClick={ind.toggle}
-              className={`px-2 py-0.5 rounded-md border text-[10px] font-bold transition ${
+              className={`px-2.5 py-0.5 text-[10px] rounded-full border transition font-bold ${
                 ind.active
-                  ? 'border-[#F0B90B]/60 bg-[#F0B90B]/15 text-[#F0B90B]'
-                  : 'border-[#2B3139] text-slate-400 hover:text-slate-200'
+                  ? 'border-[#9A7209]/50 bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300'
+                  : 'border-[#ECEEF2] dark:border-slate-700 text-[#6B7280] dark:text-slate-400'
               }`}
             >
               {ind.label}
@@ -399,76 +358,70 @@ export const CandlestickChart: React.FC<Props> = ({
         </div>
 
         {showMA && (
-          <div className="flex items-center gap-3 font-mono-num text-[10px]">
-            <span className="text-[#F0B90B]">
-              MA(7): {activeMa7 !== null && activeMa7 !== undefined ? formatNum(activeMa7, decimals) : '—'}
+          <div className="flex items-center gap-2.5 text-[10px] font-mono-num" dir="ltr">
+            <span className="text-[#9A7209] dark:text-amber-400 font-bold">
+              MA7: {activeMa7 !== null && activeMa7 !== undefined ? formatNum(activeMa7, decimals) : '—'}
             </span>
-            <span className="text-violet-400">
-              MA(25): {activeMa25 !== null && activeMa25 !== undefined ? formatNum(activeMa25, decimals) : '—'}
+            <span className="text-violet-600 dark:text-violet-400 font-bold">
+              MA25: {activeMa25 !== null && activeMa25 !== undefined ? formatNum(activeMa25, decimals) : '—'}
             </span>
           </div>
         )}
       </div>
 
-      {/* Dynamic OHLCV Crosshair Header Strip */}
+      {/* Live Hover / Latest OHLCV Bar */}
       {activeCandle && (
         <div
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 rounded-xl bg-[#161A1E] text-[10px] font-mono-num"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-xl bg-[#F8F9FB] dark:bg-slate-900 border border-[#ECEEF2] dark:border-slate-800 text-[10px] font-mono-num"
           dir="ltr"
         >
-          <span className="text-slate-400">{formatFullTime(activeCandle.time)}</span>
-          <span>
-            <span className="text-slate-400">O:</span>{' '}
-            <strong className="text-white">{formatNum(activeCandle.open, decimals)}</strong>
+          <span className="text-[#6B7280] dark:text-slate-400">{formatFullTime(activeCandle.time)}</span>
+          <span className="text-[#111827] dark:text-slate-200">
+            <span className="text-[#6B7280] dark:text-slate-400">O:</span> {formatNum(activeCandle.open, decimals)}
           </span>
-          <span>
-            <span className="text-slate-400">H:</span>{' '}
-            <strong className="text-[#0ECB81]">{formatNum(activeCandle.high, decimals)}</strong>
+          <span className="text-[#10B981] font-bold">
+            <span className="text-[#6B7280] dark:text-slate-400 font-normal">H:</span> {formatNum(activeCandle.high, decimals)}
           </span>
-          <span>
-            <span className="text-slate-400">L:</span>{' '}
-            <strong className="text-[#F6465D]">{formatNum(activeCandle.low, decimals)}</strong>
+          <span className="text-[#EF4444] font-bold">
+            <span className="text-[#6B7280] dark:text-slate-400 font-normal">L:</span> {formatNum(activeCandle.low, decimals)}
           </span>
-          <span>
-            <span className="text-slate-400">C:</span>{' '}
-            <strong className={activeCandle.close >= activeCandle.open ? 'text-[#0ECB81]' : 'text-[#F6465D]'}>
-              {formatNum(activeCandle.close, decimals)}
-            </strong>
+          <span className={activeCandle.close >= activeCandle.open ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold'}>
+            <span className="text-[#6B7280] dark:text-slate-400 font-normal">C:</span> {formatNum(activeCandle.close, decimals)}
           </span>
-          <span className={activeChangePct >= 0 ? 'text-[#0ECB81]' : 'text-[#F6465D]'}>
+          <span className={activeChangePct >= 0 ? 'text-[#10B981] font-bold' : 'text-[#EF4444] font-bold'}>
             {activeChangePct >= 0 ? '+' : ''}
             {activeChangePct.toFixed(2)}%
           </span>
           {activeCandle.volume > 0 && (
-            <span>
-              <span className="text-slate-400">Vol:</span>{' '}
-              <strong className="text-[#F0B90B]">{formatNum(activeCandle.volume, 2)}</strong>
+            <span className="text-[#9A7209] dark:text-amber-400 font-bold">
+              <span className="text-[#6B7280] dark:text-slate-400 font-normal">Vol:</span> {formatNum(activeCandle.volume, 2)}
             </span>
           )}
         </div>
       )}
 
-      {/* Main TradingView-Style SVG Canvas */}
+      {/* Main Chart Surface (Cohesive Light & Optional Dark) */}
       {visibleCandles.length === 0 ? (
-        <div className="h-64 flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#2B3139] text-center px-4">
-          <BarChart2 className="w-7 h-7 text-[#F0B90B] mb-2" />
-          <p className="text-xs font-bold text-slate-300">جاري تجهيز بيانات الشموع الرقمية...</p>
+        <div className="h-44 flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#ECEEF2] dark:border-slate-800 text-center px-4">
+          <p className="text-xs font-bold text-[#6B7280] dark:text-slate-300">
+            جاري تجهيز الرسم البياني للعملة...
+          </p>
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="rounded-xl bg-[#0B0E11] border border-[#1E2329] overflow-hidden select-none">
+          <div dir="ltr" className="rounded-2xl bg-[#F8F9FB] dark:bg-slate-900/80 border border-[#ECEEF2] dark:border-slate-800 p-1.5 select-none">
             <svg
               ref={svgRef}
               viewBox={`0 0 ${width} ${height}`}
               onPointerMove={handlePointer}
               onPointerDown={handlePointer}
               onPointerLeave={() => setHoverIndex(null)}
-              className="w-full h-64 sm:h-72 touch-none cursor-crosshair block"
+              className="w-full h-auto touch-none cursor-crosshair block"
             >
               <defs>
                 <linearGradient id={`gcArea-${symbol}`} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor={isUpLatest ? '#0ECB81' : '#F6465D'} stopOpacity="0.32" />
-                  <stop offset="100%" stopColor={isUpLatest ? '#0ECB81' : '#F6465D'} stopOpacity="0.01" />
+                  <stop offset="0%" stopColor={isUpLatest ? '#10B981' : '#EF4444'} stopOpacity="0.28" />
+                  <stop offset="100%" stopColor={isUpLatest ? '#10B981' : '#EF4444'} stopOpacity="0.02" />
                 </linearGradient>
               </defs>
 
@@ -483,15 +436,15 @@ export const CandlestickChart: React.FC<Props> = ({
                       x2={width - padRight}
                       y1={y}
                       y2={y}
-                      stroke="#1E2329"
-                      strokeWidth={1}
+                      stroke="currentColor"
+                      className="text-[#E5E7EB] dark:text-slate-800"
                       strokeDasharray="3 3"
                     />
                     <text
-                      x={width - padRight + 8}
+                      x={width - padRight + 6}
                       y={y + 3.5}
                       textAnchor="start"
-                      className="fill-slate-400 text-[10px] font-mono-num"
+                      className="fill-[#6B7280] dark:fill-slate-400 text-[10px] font-mono-num"
                     >
                       {formatNum(priceLabel, decimals)}
                     </text>
@@ -501,7 +454,7 @@ export const CandlestickChart: React.FC<Props> = ({
 
               {/* Vertical Gridlines & Bottom Time Axis */}
               {visibleCandles.map((c, idx) => {
-                const stride = Math.max(4, Math.floor(visibleCandles.length / 6));
+                const stride = Math.max(5, Math.floor(visibleCandles.length / 5));
                 if (idx % stride !== 0 && idx !== visibleCandles.length - 1) return null;
                 const cx = xForIdx(idx);
                 return (
@@ -511,15 +464,15 @@ export const CandlestickChart: React.FC<Props> = ({
                       x2={cx}
                       y1={padTop}
                       y2={height - padBottom}
-                      stroke="#1E2329"
-                      strokeWidth={1}
+                      stroke="currentColor"
+                      className="text-[#ECEEF2] dark:text-slate-800"
                       strokeDasharray="3 3"
                     />
                     <text
                       x={cx}
-                      y={height - 8}
+                      y={height - 6}
                       textAnchor="middle"
-                      className="fill-slate-500 text-[9.5px] font-mono-num"
+                      className="fill-[#6B7280] dark:fill-slate-400 text-[9.5px] font-mono-num"
                     >
                       {formatChartTime(c.time, timeframe)}
                     </text>
@@ -527,14 +480,14 @@ export const CandlestickChart: React.FC<Props> = ({
                 );
               })}
 
-              {/* Right Y-Axis Divider */}
+              {/* Right Y-Axis Hairline */}
               <line
                 x1={width - padRight}
                 x2={width - padRight}
-                y1={0}
+                y1={padTop}
                 y2={height - padBottom}
-                stroke="#1E2329"
-                strokeWidth={1}
+                stroke="currentColor"
+                className="text-[#E5E7EB] dark:text-slate-800"
               />
 
               {/* Bollinger Bands */}
@@ -542,10 +495,10 @@ export const CandlestickChart: React.FC<Props> = ({
                 <>
                   <polyline
                     fill="none"
-                    stroke="#38BDF8"
+                    stroke="#0EA5E9"
                     strokeWidth={1.1}
                     strokeDasharray="3 2"
-                    opacity={0.7}
+                    opacity={0.75}
                     points={stats.bbUpper
                       .map((v, idx) => (v !== null ? `${xForIdx(idx)},${yForPrice(v)}` : null))
                       .filter(Boolean)
@@ -553,10 +506,10 @@ export const CandlestickChart: React.FC<Props> = ({
                   />
                   <polyline
                     fill="none"
-                    stroke="#38BDF8"
+                    stroke="#0EA5E9"
                     strokeWidth={1.1}
                     strokeDasharray="3 2"
-                    opacity={0.7}
+                    opacity={0.75}
                     points={stats.bbLower
                       .map((v, idx) => (v !== null ? `${xForIdx(idx)},${yForPrice(v)}` : null))
                       .filter(Boolean)
@@ -565,13 +518,13 @@ export const CandlestickChart: React.FC<Props> = ({
                 </>
               )}
 
-              {/* Volume Histogram Bars (Bottom Pane) */}
+              {/* Volume Histogram Bars */}
               {showVol &&
                 visibleCandles.map((c, idx) => {
                   if (c.volume <= 0) return null;
                   const cx = xForIdx(idx);
                   const isUp = c.close >= c.open;
-                  const color = isUp ? '#0ECB81' : '#F6465D';
+                  const color = isUp ? '#10B981' : '#EF4444';
                   const barH = Math.max(2, (c.volume / maxVol) * volHeight);
                   const barY = height - padBottom - barH;
                   return (
@@ -582,18 +535,18 @@ export const CandlestickChart: React.FC<Props> = ({
                       width={candleW}
                       height={barH}
                       fill={color}
-                      opacity={0.32}
-                      rx={1}
+                      opacity={0.26}
+                      rx={1.5}
                     />
                   );
                 })}
 
-              {/* Candlestick Bars OR Smooth Area Line */}
+              {/* Candlesticks OR Smooth Area Line */}
               {chartMode === 'candles' ? (
                 visibleCandles.map((c, idx) => {
                   const cx = xForIdx(idx);
                   const isUp = c.close >= c.open;
-                  const color = isUp ? '#0ECB81' : '#F6465D';
+                  const color = isUp ? '#10B981' : '#EF4444';
                   const yHigh = yForPrice(c.high);
                   const yLow = yForPrice(c.low);
                   const yOpen = yForPrice(c.open);
@@ -610,8 +563,8 @@ export const CandlestickChart: React.FC<Props> = ({
                           y={padTop}
                           width={stepX}
                           height={height - padTop - padBottom}
-                          fill="#FFFFFF"
-                          opacity={0.04}
+                          fill="#9A7209"
+                          opacity={0.07}
                         />
                       )}
                       <line
@@ -620,7 +573,7 @@ export const CandlestickChart: React.FC<Props> = ({
                         y1={yHigh}
                         y2={yLow}
                         stroke={color}
-                        strokeWidth={isHovered ? 2 : 1.4}
+                        strokeWidth={isHovered ? 2 : 1.5}
                       />
                       <rect
                         x={cx - candleW / 2}
@@ -628,7 +581,7 @@ export const CandlestickChart: React.FC<Props> = ({
                         width={candleW}
                         height={bodyH}
                         fill={color}
-                        rx={1}
+                        rx={1.5}
                       />
                     </g>
                   );
@@ -643,7 +596,7 @@ export const CandlestickChart: React.FC<Props> = ({
                   />
                   <polyline
                     fill="none"
-                    stroke={isUpLatest ? '#0ECB81' : '#F6465D'}
+                    stroke={isUpLatest ? '#10B981' : '#EF4444'}
                     strokeWidth={2}
                     points={visibleCandles
                       .map((c, idx) => `${xForIdx(idx)},${yForPrice(c.close)}`)
@@ -652,13 +605,13 @@ export const CandlestickChart: React.FC<Props> = ({
                 </>
               )}
 
-              {/* MA(7) & MA(25) Overlays */}
+              {/* MA(7) Gold & MA(25) Violet */}
               {showMA && (
                 <>
                   <polyline
                     fill="none"
-                    stroke="#F0B90B"
-                    strokeWidth={1.5}
+                    stroke="#D97706"
+                    strokeWidth={1.6}
                     points={stats.ma7
                       .map((v, idx) => (v !== null ? `${xForIdx(idx)},${yForPrice(v)}` : null))
                       .filter(Boolean)
@@ -666,8 +619,8 @@ export const CandlestickChart: React.FC<Props> = ({
                   />
                   <polyline
                     fill="none"
-                    stroke="#A855F7"
-                    strokeWidth={1.4}
+                    stroke="#8B5CF6"
+                    strokeWidth={1.3}
                     points={stats.ma25
                       .map((v, idx) => (v !== null ? `${xForIdx(idx)},${yForPrice(v)}` : null))
                       .filter(Boolean)
@@ -676,35 +629,34 @@ export const CandlestickChart: React.FC<Props> = ({
                 </>
               )}
 
-              {/* Live Current Price Line + Highlighted Y-Axis Price Badge */}
+              {/* Live Current Price Line & Tag */}
               <line
                 x1={padLeft}
                 x2={width - padRight}
                 y1={currentY}
                 y2={currentY}
-                stroke={isUpLatest ? '#0ECB81' : '#F6465D'}
-                strokeWidth={1}
+                stroke={isUpLatest ? '#10B981' : '#EF4444'}
+                strokeWidth={1.1}
                 strokeDasharray="4 3"
-                opacity={0.85}
               />
               <rect
                 x={width - padRight + 2}
                 y={currentY - 9}
-                width={padRight - 6}
+                width={padRight - 5}
                 height={18}
-                rx={4}
-                fill={isUpLatest ? '#0ECB81' : '#F6465D'}
+                rx={5}
+                fill={isUpLatest ? '#10B981' : '#EF4444'}
               />
               <text
-                x={width - padRight + (padRight - 4) / 2}
+                x={width - padRight + (padRight - 3) / 2}
                 y={currentY + 3.5}
                 textAnchor="middle"
-                className="fill-[#0B0E11] text-[9.5px] font-extrabold font-mono-num"
+                className="fill-white text-[9.5px] font-extrabold font-mono-num"
               >
                 {formatNum(currentPrice, decimals)}
               </text>
 
-              {/* Interactive Hover Crosshair */}
+              {/* Crosshair Overlay */}
               {hoverIndex !== null && activeCandle && (
                 <g pointerEvents="none">
                   <line
@@ -712,7 +664,7 @@ export const CandlestickChart: React.FC<Props> = ({
                     x2={xForIdx(hoverIndex)}
                     y1={padTop}
                     y2={height - padBottom}
-                    stroke="#94A3B8"
+                    stroke="#9A7209"
                     strokeWidth={1}
                     strokeDasharray="3 3"
                   />
@@ -721,20 +673,20 @@ export const CandlestickChart: React.FC<Props> = ({
                     x2={width - padRight}
                     y1={yForPrice(activeCandle.close)}
                     y2={yForPrice(activeCandle.close)}
-                    stroke="#94A3B8"
+                    stroke="#9A7209"
                     strokeWidth={1}
                     strokeDasharray="3 3"
                   />
                   <rect
                     x={width - padRight + 2}
                     y={yForPrice(activeCandle.close) - 9}
-                    width={padRight - 6}
+                    width={padRight - 5}
                     height={18}
-                    rx={4}
-                    fill="#334155"
+                    rx={5}
+                    fill="#111827"
                   />
                   <text
-                    x={width - padRight + (padRight - 4) / 2}
+                    x={width - padRight + (padRight - 3) / 2}
                     y={yForPrice(activeCandle.close) + 3.5}
                     textAnchor="middle"
                     className="fill-white text-[9.5px] font-bold font-mono-num"
@@ -743,15 +695,15 @@ export const CandlestickChart: React.FC<Props> = ({
                   </text>
                   <rect
                     x={Math.min(width - padRight - 46, Math.max(padLeft, xForIdx(hoverIndex) - 24))}
-                    y={height - padBottom + 4}
+                    y={height - padBottom + 3}
                     width={48}
-                    height={17}
+                    height={16}
                     rx={4}
-                    fill="#334155"
+                    fill="#111827"
                   />
                   <text
                     x={Math.min(width - padRight - 22, Math.max(padLeft + 24, xForIdx(hoverIndex)))}
-                    y={height - 10}
+                    y={height - 8}
                     textAnchor="middle"
                     className="fill-white text-[9px] font-bold font-mono-num"
                   >
@@ -762,41 +714,44 @@ export const CandlestickChart: React.FC<Props> = ({
             </svg>
           </div>
 
-          {/* RSI(14) Plotted Sub-Pane */}
+          {/* Plotted RSI Sub-Pane */}
           {showRSI && (
-            <div className="rounded-xl bg-[#0B0E11] border border-[#1E2329] p-2">
+            <div className="rounded-2xl bg-[#F8F9FB] dark:bg-slate-900/80 border border-[#ECEEF2] dark:border-slate-800 p-2">
               <div className="flex items-center justify-between text-[10px] font-mono-num mb-1 px-1">
-                <span className="text-slate-400">مؤشر القوة النسبية RSI(14)</span>
-                <strong className="text-[#F0B90B]">
+                <span className="text-[#6B7280] dark:text-slate-400">مؤشر القوة النسبية RSI(14)</span>
+                <strong className="text-[#9A7209] dark:text-amber-400">
                   {latestRsi !== undefined && latestRsi !== null ? latestRsi.toFixed(2) : '50.00'}
                 </strong>
               </div>
-              <svg viewBox={`0 0 ${width} 56`} className="w-full h-12 block">
-                <line x1={padLeft} x2={width - padRight} y1={19} y2={19} stroke="#2B3139" strokeDasharray="3 3" />
-                <line x1={padLeft} x2={width - padRight} y1={37} y2={37} stroke="#2B3139" strokeDasharray="3 3" />
-                <text x={width - padRight + 8} y={22} className="fill-slate-500 text-[9px] font-mono-num">70</text>
-                <text x={width - padRight + 8} y={40} className="fill-slate-500 text-[9px] font-mono-num">30</text>
+              <div dir="ltr">
+                <svg viewBox={`0 0 ${width} 52`} className="w-full h-auto block">
+                <line x1={padLeft} x2={width - padRight} y1={17} y2={17} stroke="currentColor" className="text-[#E5E7EB] dark:text-slate-800" strokeDasharray="3 3" />
+                <line x1={padLeft} x2={width - padRight} y1={35} y2={35} stroke="currentColor" className="text-[#E5E7EB] dark:text-slate-800" strokeDasharray="3 3" />
+                <text x={width - padRight + 6} y={20} className="fill-[#6B7280] text-[9px] font-mono-num">70</text>
+                <text x={width - padRight + 6} y={38} className="fill-[#6B7280] text-[9px] font-mono-num">30</text>
                 {rsiPoints && (
-                  <polyline fill="none" stroke="#F0B90B" strokeWidth={1.6} points={rsiPoints} />
+                  <polyline fill="none" stroke="#9A7209" strokeWidth={1.6} points={rsiPoints} />
                 )}
-              </svg>
+                </svg>
+              </div>
             </div>
           )}
 
-          {/* MACD Plotted Sub-Pane */}
+          {/* Plotted MACD Sub-Pane */}
           {showMACD && (
-            <div className="rounded-xl bg-[#0B0E11] border border-[#1E2329] p-2">
+            <div className="rounded-2xl bg-[#F8F9FB] dark:bg-slate-900/80 border border-[#ECEEF2] dark:border-slate-800 p-2">
               <div className="flex items-center justify-between text-[10px] font-mono-num mb-1 px-1">
-                <span className="text-slate-400">مؤشر MACD (12, 26, 9)</span>
-                <strong className="text-sky-400">
+                <span className="text-[#6B7280] dark:text-slate-400">مؤشر MACD (12, 26, 9)</span>
+                <strong className="text-sky-600 dark:text-sky-400">
                   {latestMacd !== undefined ? latestMacd.toFixed(6) : '0.000000'}
                 </strong>
               </div>
-              <svg viewBox={`0 0 ${width} 56`} className="w-full h-12 block">
-                <line x1={padLeft} x2={width - padRight} y1={28} y2={28} stroke="#2B3139" strokeDasharray="2 2" />
+              <div dir="ltr">
+                <svg viewBox={`0 0 ${width} 52`} className="w-full h-auto block">
+                <line x1={padLeft} x2={width - padRight} y1={26} y2={26} stroke="currentColor" className="text-[#E5E7EB] dark:text-slate-800" strokeDasharray="2 2" />
                 {stats.macdHist.map((h, idx) => {
                   const cx = xForIdx(idx);
-                  const yZero = 28;
+                  const yZero = 26;
                   const yVal = yForMacd(h);
                   const top = Math.min(yZero, yVal);
                   const barH = Math.max(1.5, Math.abs(yVal - yZero));
@@ -807,24 +762,25 @@ export const CandlestickChart: React.FC<Props> = ({
                       y={top}
                       width={Math.max(4, candleW)}
                       height={barH}
-                      fill={h >= 0 ? '#0ECB81' : '#F6465D'}
+                      fill={h >= 0 ? '#10B981' : '#EF4444'}
                       opacity={0.75}
                     />
                   );
                 })}
                 <polyline
                   fill="none"
-                  stroke="#F0B90B"
+                  stroke="#D97706"
                   strokeWidth={1.3}
                   points={stats.macdLine.map((v, idx) => `${xForIdx(idx)},${yForMacd(v)}`).join(' ')}
                 />
                 <polyline
                   fill="none"
-                  stroke="#38BDF8"
+                  stroke="#0EA5E9"
                   strokeWidth={1.2}
                   points={stats.signalLine.map((v, idx) => `${xForIdx(idx)},${yForMacd(v)}`).join(' ')}
                 />
-              </svg>
+                </svg>
+              </div>
             </div>
           )}
         </div>
