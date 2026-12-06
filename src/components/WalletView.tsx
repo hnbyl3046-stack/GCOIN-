@@ -11,11 +11,15 @@ import {
   Vault,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
-import { CoinAvatar, formatNum, VerifiedBadge } from './ui/PagePrimitives.tsx';
+import {
+  CoinAvatar,
+  formatNum,
+  MiniSparkline,
+  VerifiedBadge,
+} from './ui/PagePrimitives.tsx';
 
 export const WalletView: React.FC = () => {
   const {
-    lang,
     apiFetch,
     hideBalances,
     toggleHideBalances,
@@ -41,7 +45,6 @@ export const WalletView: React.FC = () => {
     };
   }, [apiFetch, wsTick]);
 
-  const isAr = lang === 'ar';
   const wallets: any[] = data?.wallets || [];
   const gcoWallet = wallets.find((w) => w.isNative) || wallets[0];
   const gcoAvailable = gcoWallet?.available ?? '0';
@@ -52,20 +55,16 @@ export const WalletView: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'المحفظة' : 'Wallet'}
-          </h1>
+          <h1 className="text-2xl font-extrabold text-[#111827] dark:text-white">المحفظة</h1>
           <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5">
-            {isAr
-              ? `إجمالي المحفظة: $${hideBalances ? '••••' : formatNum(totalPortfolioUsd, 2)}`
-              : `Total Value: $${hideBalances ? '••••' : formatNum(totalPortfolioUsd, 2)}`}
+            إجمالي المحفظة: ${hideBalances ? '••••' : formatNum(totalPortfolioUsd, 2)}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => navigateMore('portfolio_analysis')}
-          aria-label={isAr ? 'تحليل المحفظة' : 'Portfolio Analysis'}
+          aria-label="تحليل المحفظة"
           className="w-10 h-10 rounded-full bg-white dark:bg-[#131A26] border border-[#ECEEF2] dark:border-slate-800 flex items-center justify-center text-[#111827] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
         >
           <BarChart2 className="w-5 h-5" />
@@ -76,11 +75,12 @@ export const WalletView: React.FC = () => {
       <div className="gc-hero-pastel p-6">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-[#6B7280] dark:text-slate-400">
-            {isAr ? 'رصيد GCO' : 'GCO Balance'}
+            رصيد GCO
           </span>
           <button
             type="button"
             onClick={toggleHideBalances}
+            aria-label="إخفاء أو إظهار الرصيد"
             className="w-9 h-9 rounded-full bg-white/80 dark:bg-slate-800 border border-[#ECEEF2] dark:border-slate-700 flex items-center justify-center text-[#6B7280] dark:text-slate-300"
           >
             {hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -102,7 +102,7 @@ export const WalletView: React.FC = () => {
             className="min-h-[42px] rounded-full bg-white dark:bg-slate-800 border border-[#ECEEF2] dark:border-slate-700 text-xs font-bold text-[#111827] dark:text-white flex items-center justify-center gap-1.5 hover:border-[#9A7209]/50 transition"
           >
             <ArrowDownToLine className="w-3.5 h-3.5 text-[#9A7209]" />
-            <span>{isAr ? 'إيداع' : 'Deposit'}</span>
+            <span>إيداع</span>
           </button>
           <button
             type="button"
@@ -110,7 +110,7 @@ export const WalletView: React.FC = () => {
             className="min-h-[42px] rounded-full bg-white dark:bg-slate-800 border border-[#ECEEF2] dark:border-slate-700 text-xs font-bold text-[#111827] dark:text-white flex items-center justify-center gap-1.5 hover:border-[#9A7209]/50 transition"
           >
             <ArrowUpRight className="w-3.5 h-3.5 text-[#9A7209]" />
-            <span>{isAr ? 'تحويل' : 'Transfer'}</span>
+            <span>تحويل</span>
           </button>
           <button
             type="button"
@@ -118,7 +118,7 @@ export const WalletView: React.FC = () => {
             className="min-h-[42px] rounded-full bg-white dark:bg-slate-800 border border-[#ECEEF2] dark:border-slate-700 text-xs font-bold text-[#111827] dark:text-white flex items-center justify-center gap-1.5 hover:border-[#9A7209]/50 transition"
           >
             <ArrowLeftRight className="w-3.5 h-3.5 text-[#9A7209]" />
-            <span>{isAr ? 'تبديل' : 'Swap'}</span>
+            <span>تبديل</span>
           </button>
         </div>
       </div>
@@ -131,7 +131,7 @@ export const WalletView: React.FC = () => {
           className="gc-card py-3 px-3 flex items-center justify-center gap-2 text-xs font-bold text-[#111827] dark:text-slate-200 hover:border-[#9A7209]/50 transition"
         >
           <Vault className="w-4 h-4 text-[#9A7209]" />
-          <span>{isAr ? 'الخزائن' : 'Vaults'}</span>
+          <span>الخزائن</span>
         </button>
         <button
           type="button"
@@ -139,7 +139,7 @@ export const WalletView: React.FC = () => {
           className="gc-card py-3 px-3 flex items-center justify-center gap-2 text-xs font-bold text-[#111827] dark:text-slate-200 hover:border-[#9A7209]/50 transition"
         >
           <PiggyBank className="w-4 h-4 text-[#10B981]" />
-          <span>{isAr ? 'الميزانية' : 'Budget'}</span>
+          <span>الميزانية</span>
         </button>
         <button
           type="button"
@@ -147,38 +147,36 @@ export const WalletView: React.FC = () => {
           className="gc-card py-3 px-3 flex items-center justify-center gap-2 text-xs font-bold text-[#111827] dark:text-slate-200 hover:border-[#9A7209]/50 transition"
         >
           <BarChart2 className="w-4 h-4 text-indigo-500" />
-          <span>{isAr ? 'التحليل' : 'Analysis'}</span>
+          <span>التحليل</span>
         </button>
       </div>
 
       {/* Your Coins */}
       <div>
         <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-base font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'عملاتك' : 'Your Coins'}
-          </h2>
+          <h2 className="text-base font-extrabold text-[#111827] dark:text-white">عملاتك</h2>
           <button
             type="button"
             onClick={() => navigateMore('coin_create')}
             className="text-xs font-bold text-[#9A7209] dark:text-amber-400 flex items-center gap-1 hover:underline"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'عملة جديدة' : 'New Coin'}</span>
+            <span>عملة جديدة</span>
           </button>
         </div>
 
         <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800 overflow-hidden">
           {loading ? (
-            <div className="p-6 text-center text-xs text-[#6B7280]">
-              {isAr ? 'جاري تحميل الأرصدة...' : 'Loading balances...'}
-            </div>
+            <div className="p-6 text-center text-xs text-[#6B7280]">جاري تحميل الأرصدة...</div>
           ) : wallets.length === 0 ? (
             <div className="p-6 text-center text-xs text-[#6B7280]">
-              {isAr ? 'لا توجد عملات في محفظتك بعد.' : 'No coins in your wallet yet.'}
+              لا توجد عملات في محفظتك بعد.
             </div>
           ) : (
             wallets.map((w: any) => {
               const pnl = Number(w.pnlGco || 0);
+              const pts: number[] = w.sparkline || [];
+              const positive = pts.length >= 2 ? pts[pts.length - 1] >= pts[0] : true;
               return (
                 <button
                   key={w.id}
@@ -193,37 +191,44 @@ export const WalletView: React.FC = () => {
                         <span className="font-extrabold text-sm text-[#111827] dark:text-white">
                           {w.symbol}
                         </span>
-                        {w.isNative && <VerifiedBadge className="w-3.5 h-3.5" />}
+                        {(w.isNative || w.isVerified) && <VerifiedBadge className="w-3.5 h-3.5" />}
                       </div>
                       <p className="text-xs text-[#6B7280] dark:text-slate-400 truncate mt-0.5">
                         {w.name}
                         {Number(w.reserved) > 0 && (
                           <span className="ms-2 text-[#9A7209]">
-                            · {isAr ? 'محجوز:' : 'Reserved:'} {formatNum(w.reserved, 2)}
+                            · محجوز: {formatNum(w.reserved, 2)}
                           </span>
                         )}
                         {Number(w.frozen) > 0 && (
                           <span className="ms-2 text-red-500">
-                            · {isAr ? 'مجمد:' : 'Frozen:'} {formatNum(w.frozen, 2)}
+                            · مجمد: {formatNum(w.frozen, 2)}
                           </span>
                         )}
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-end shrink-0">
-                    <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white">
-                      {hideBalances ? '••••' : formatNum(w.available, 4)}
-                    </p>
-                    <p className="text-[11px] font-mono-num text-[#6B7280] dark:text-slate-400 mt-0.5">
-                      {hideBalances ? '•••' : `$${formatNum(w.usdValue, 2)}`}
-                      {!w.isNative && !hideBalances && pnl !== 0 && (
-                        <span className={`ms-1.5 font-bold ${pnl >= 0 ? 'text-[#10B981]' : 'text-red-500'}`}>
-                          {pnl >= 0 ? '+' : ''}
-                          {formatNum(pnl, 2)}
-                        </span>
-                      )}
-                    </p>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <MiniSparkline points={pts} positive={positive} width={48} height={20} />
+                    <div className="text-end">
+                      <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white">
+                        {hideBalances ? '••••' : formatNum(w.available, 4)}
+                      </p>
+                      <p className="text-[11px] font-mono-num text-[#6B7280] dark:text-slate-400 mt-0.5">
+                        {hideBalances ? '•••' : `$${formatNum(w.usdValue, 2)}`}
+                        {!w.isNative && !hideBalances && pnl !== 0 && (
+                          <span
+                            className={`ms-1.5 font-bold ${
+                              pnl >= 0 ? 'text-[#10B981]' : 'text-red-500'
+                            }`}
+                          >
+                            {pnl >= 0 ? '+' : ''}
+                            {formatNum(pnl, 2)}
+                          </span>
+                        )}
+                      </p>
+                    </div>
                   </div>
                 </button>
               );

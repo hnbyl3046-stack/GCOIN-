@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   coins,
@@ -10,11 +10,24 @@ import {
   users,
   wallets,
 } from '../db/schema.ts';
+import { ensureDatabaseSchema, resetSchemaReadyFlag } from './autoMigrate.ts';
 import { executeLedgerTx, generateRef } from './ledger.ts';
 import { parseUnits } from './math.ts';
 
 let initPromise: Promise<void> | null = null;
 let initialized = false;
+
+export function resetSystemInitializedFlag() {
+  initialized = false;
+  initPromise = null;
+  resetSchemaReadyFlag();
+}
+
+function hashSeedPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
 
 export async function ensureSystemInitialized() {
   if (initialized) return;
@@ -22,6 +35,9 @@ export async function ensureSystemInitialized() {
 
   initPromise = (async () => {
     try {
+      // Step 0: Auto-create all tables & indexes if deploying on a blank PostgreSQL DB
+      await ensureDatabaseSchema();
+
       await db.transaction(async (tx) => {
         // 1. Platform settings singleton
         const existingSettings = await tx.select().from(platformSettings).limit(1);
@@ -48,8 +64,8 @@ export async function ensureSystemInitialized() {
             .values({
               internalCoinId,
               symbol: 'GCO',
-              name: 'Gcoin',
-              description: 'العملة الأساسية لمنظومة Gcoin Wallet بقيمة ثابتة 1 GCO = 1 USD.',
+              name: 'جي كوين',
+              description: 'العملة الأساسية لمنظومة محفظة جي كوين بقيمة ثابتة 1 GCO = 1 دولار.',
               logoUrl: '/src/assets/images/gcoin_logo_emblem_1796506368969.jpg',
               creatorUserId: null,
               totalSupply: '100000000.00000000',
@@ -58,6 +74,7 @@ export async function ensureSystemInitialized() {
               creatorAllocationDistributed: true,
               priceGco: '1.00000000',
               isNative: true,
+              isVerified: true,
               isFeatured: true,
               tradingSuspended: false,
               fingerprintHash,
@@ -66,6 +83,13 @@ export async function ensureSystemInitialized() {
             .returning();
 
           gcoCoin = created ?? (await tx.select().from(coins).where(eq(coins.symbol, 'GCO')).limit(1))[0];
+        } else if (!gcoCoin.isVerified) {
+          const [healed] = await tx
+            .update(coins)
+            .set({ isVerified: true })
+            .where(eq(coins.id, gcoCoin.id))
+            .returning();
+          if (healed) gcoCoin = healed;
         }
 
         // 3. System GCO Treasuries
@@ -75,7 +99,7 @@ export async function ensureSystemInitialized() {
         if (!hasType('coin_treasury')) {
           await tx.insert(treasuries).values({
             treasuryCode: 'TR-GCO-MAIN',
-            name: 'GCO – Treasury',
+            name: 'خزينة GCO الرئيسية',
             treasuryType: 'coin_treasury',
             coinId: gcoCoin.id,
             balanceCoinId: gcoCoin.id,
@@ -84,7 +108,7 @@ export async function ensureSystemInitialized() {
         if (!hasType('platform_earnings')) {
           await tx.insert(treasuries).values({
             treasuryCode: 'TR-GCO-PLATFORM',
-            name: 'GCO – Platform Earnings',
+            name: 'خزينة أرباح المنصة',
             treasuryType: 'platform_earnings',
             coinId: gcoCoin.id,
             balanceCoinId: gcoCoin.id,
@@ -93,7 +117,7 @@ export async function ensureSystemInitialized() {
         if (!hasType('liquidity_reserve')) {
           await tx.insert(treasuries).values({
             treasuryCode: 'TR-GCO-LIQ',
-            name: 'GCO – Liquidity Reserve',
+            name: 'احتياطي سيولة GCO',
             treasuryType: 'liquidity_reserve',
             coinId: gcoCoin.id,
             balanceCoinId: gcoCoin.id,
@@ -107,7 +131,7 @@ export async function ensureSystemInitialized() {
             .insert(treasuries)
             .values({
               treasuryCode: 'TR-GCO-REWARDS',
-              name: 'GCO – Ecosystem Rewards Pool',
+              name: 'خزينة مكافآت المنظومة',
               treasuryType: 'business_treasury',
               coinId: gcoCoin.id,
               balanceCoinId: gcoCoin.id,
@@ -119,7 +143,7 @@ export async function ensureSystemInitialized() {
             txType: 'system_genesis_rewards',
             coinId: gcoCoin.id,
             idempotencyKey: 'GENESIS_REWARDS_POOL_V1',
-            description: 'Initial funded GCO Ecosystem Rewards Treasury for Earn & Referral rewards',
+            description: 'التمويل الأولي لخزينة مكافآت الادخار والإحالات',
             postings: [
               {
                 accountType: 'system_issuance',
@@ -140,12 +164,12 @@ export async function ensureSystemInitialized() {
           });
         }
 
-        // 4. Real funded Earn products (no guaranteed yield without funded reward treasury)
+        // 4. Real funded Earn products
         const existingEarn = await tx.select().from(earnProducts).limit(1);
         if (existingEarn.length === 0 && rewardsTreasury) {
           await tx.insert(earnProducts).values([
             {
-              title: 'GCO Flexible Savings',
+              title: 'ادخار GCO المرن',
               coinId: gcoCoin.id,
               rewardCoinId: gcoCoin.id,
               type: 'flexible',
@@ -156,7 +180,7 @@ export async function ensureSystemInitialized() {
               minAmount: '10.00000000',
             },
             {
-              title: 'GCO 30-Day Fixed Vault',
+              title: 'خزينة GCO الثابتة 30 يوماً',
               coinId: gcoCoin.id,
               rewardCoinId: gcoCoin.id,
               type: 'fixed',
@@ -167,7 +191,7 @@ export async function ensureSystemInitialized() {
               minAmount: '50.00000000',
             },
             {
-              title: 'GCO Ecosystem Launchpool',
+              title: 'مجمع إطلاق GCO',
               coinId: gcoCoin.id,
               rewardCoinId: gcoCoin.id,
               type: 'launchpool',
@@ -209,6 +233,55 @@ export async function ensureSystemInitialized() {
               isPublished: true,
             },
           ]);
+        }
+
+        // 6. Optional env-based Admin bootstrap for automated Hostinger deployments
+        const envAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+        const envAdminPassword = process.env.ADMIN_PASSWORD;
+        if (envAdminEmail && envAdminPassword && envAdminPassword.length >= 6) {
+          const adminCheck = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.role, 'super_admin'))
+            .limit(1);
+
+          if (adminCheck.length === 0) {
+            const existingByEmail = await tx
+              .select({ id: users.id })
+              .from(users)
+              .where(sql`LOWER(${users.email}) = LOWER(${envAdminEmail})`)
+              .limit(1);
+
+            if (existingByEmail.length === 0) {
+              const uid = generateUid();
+              const username = 'gcoin_admin';
+              const recovery = `REC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+              const [createdAdmin] = await tx
+                .insert(users)
+                .values({
+                  uid,
+                  username,
+                  email: envAdminEmail,
+                  passwordHash: hashSeedPassword(envAdminPassword),
+                  displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'مسؤول المنصة',
+                  avatarUrl: '/src/assets/images/avatar_user_default_1796506369211.jpg',
+                  role: 'super_admin',
+                  isVerified: true,
+                  recoveryCodeHash: hashSeedPassword(recovery),
+                  referralCode: generateReferralCode(username),
+                })
+                .returning();
+
+              await tx
+                .insert(wallets)
+                .values({
+                  userId: createdAdmin.id,
+                  coinId: gcoCoin.id,
+                  availableBalance: '0.00000000',
+                })
+                .onConflictDoNothing();
+            }
+          }
         }
       });
       initialized = true;

@@ -15,12 +15,12 @@ import {
   EmptyStateCard,
   formatNum,
   SubPageHeader,
+  translateStatusAr,
   VerifiedBadge,
 } from '../ui/PagePrimitives.tsx';
 
 export const P2pMarketView: React.FC = () => {
-  const { lang, user, apiFetch, pushToast, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { user, apiFetch, pushToast, wsTick } = useApp();
 
   const [tab, setTab] = useState<'market' | 'my_trades' | 'my_ads'>('market');
   const [ads, setAds] = useState<any[]>([]);
@@ -70,15 +70,15 @@ export const P2pMarketView: React.FC = () => {
           minAmount,
           maxAmount,
           availableAmount,
-          paymentMethods: ['Bank Transfer', 'Instant Cash'],
+          paymentMethods: ['تحويل بنكي', 'دفع فوري'],
           terms,
         }),
       });
-      pushToast(isAr ? 'تم نشر إعلان P2P' : 'P2P Ad published', undefined, 'success');
+      pushToast('تم نشر إعلان التداول المباشر بنجاح', undefined, 'success');
       setCreateOpen(false);
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر نشر الإعلان', err.message, 'error');
     }
   };
 
@@ -90,13 +90,13 @@ export const P2pMarketView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ adId: takeAd.ad.id, amount: takeAmount }),
       });
-      pushToast(isAr ? 'تم فتح صفقة الضمان بنجاح' : 'Escrow trade initiated', undefined, 'success');
+      pushToast('تم فتح صفقة الضمان بنجاح', undefined, 'success');
       setTakeAd(null);
       setTakeAmount('');
       setTab('my_trades');
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر فتح الصفقة', err.message, 'error');
     }
   };
 
@@ -106,10 +106,10 @@ export const P2pMarketView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify(body || {}),
       });
-      pushToast(isAr ? 'تم تحديث حالة الصفقة' : 'Trade updated', undefined, 'success');
+      pushToast('تم تحديث حالة الصفقة', undefined, 'success');
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ في التحديث', err.message, 'error');
     }
   };
 
@@ -135,10 +135,8 @@ export const P2pMarketView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'سوق P2P' : 'P2P Market'}
-        subtitle={
-          isAr ? 'تداول مباشر بالضمان · رسوم 0.2% منصة + 0.1% منشئ' : 'Escrow P2P · 0.2% platform + 0.1% creator fee'
-        }
+        title="سوق التداول المباشر"
+        subtitle="تداول آمن بالضمان · رسوم 0.2% للمنصة + 0.1% لمنشئ العملة"
         action={
           <button
             type="button"
@@ -146,7 +144,7 @@ export const P2pMarketView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'إعلان جديد' : 'New Ad'}</span>
+            <span>إعلان جديد</span>
           </button>
         }
       />
@@ -157,21 +155,21 @@ export const P2pMarketView: React.FC = () => {
           onClick={() => setTab('market')}
           className={`min-h-[40px] text-xs ${tab === 'market' ? 'gc-pill-active' : 'text-[#6B7280] font-semibold'}`}
         >
-          {isAr ? 'السوق' : 'Market'}
+          السوق
         </button>
         <button
           type="button"
           onClick={() => setTab('my_trades')}
           className={`min-h-[40px] text-xs ${tab === 'my_trades' ? 'gc-pill-active' : 'text-[#6B7280] font-semibold'}`}
         >
-          {isAr ? `طلباتي (${trades.length})` : `My Trades (${trades.length})`}
+          طلباتي ({trades.length})
         </button>
         <button
           type="button"
           onClick={() => setTab('my_ads')}
           className={`min-h-[40px] text-xs ${tab === 'my_ads' ? 'gc-pill-active' : 'text-[#6B7280] font-semibold'}`}
         >
-          {isAr ? `إعلاناتي (${myAds.length})` : `My Ads (${myAds.length})`}
+          إعلاناتي ({myAds.length})
         </button>
       </div>
 
@@ -181,8 +179,8 @@ export const P2pMarketView: React.FC = () => {
             <div className="md:col-span-2">
               <EmptyStateCard
                 icon={<Users className="w-7 h-7" />}
-                title={isAr ? 'لا توجد إعلانات P2P حالياً' : 'No active P2P ads'}
-                description={isAr ? 'أنشئ أول إعلان بيع أو شراء بالضمان.' : 'Create the first P2P escrow ad.'}
+                title="لا توجد إعلانات متاحة حالياً"
+                description="أنشئ أول إعلان بيع أو شراء بالضمان المالي."
               />
             </div>
           ) : (
@@ -190,7 +188,7 @@ export const P2pMarketView: React.FC = () => {
               <div key={row.ad.id} className="gc-card p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CoinAvatar symbol={row.coinSymbol} size="sm" />
+                    <CoinAvatar symbol={row.coinSymbol} isNative={row.coinIsNative} size="sm" />
                     <div>
                       <div className="flex items-center gap-1">
                         <span className="font-extrabold text-sm text-[#111827] dark:text-white">
@@ -198,10 +196,14 @@ export const P2pMarketView: React.FC = () => {
                         </span>
                         {row.isVerified && <VerifiedBadge className="w-3.5 h-3.5" />}
                       </div>
-                      <p className="text-[11px] text-[#6B7280]">
-                        {row.ad.side === 'sell' ? (isAr ? 'يبيع' : 'Selling') : isAr ? 'يشتري' : 'Buying'}{' '}
-                        {row.coinSymbol}
-                      </p>
+                      <div className="flex items-center gap-1 text-[11px] text-[#6B7280]">
+                        <span>
+                          {row.ad.side === 'sell' ? 'يبيع' : 'يشتري'} {row.coinSymbol}
+                        </span>
+                        {(row.coinIsVerified || row.coinIsNative) && (
+                          <VerifiedBadge className="w-3 h-3" />
+                        )}
+                      </div>
                     </div>
                   </div>
                   <span className="font-mono-num text-base font-extrabold text-[#9A7209]">
@@ -210,7 +212,7 @@ export const P2pMarketView: React.FC = () => {
                 </div>
 
                 <div className="text-xs text-[#6B7280] flex justify-between">
-                  <span>{isAr ? 'المتاح:' : 'Available:'} {formatNum(row.ad.availableAmount, 2)}</span>
+                  <span>المتاح: {formatNum(row.ad.availableAmount, 2)}</span>
                   <span>
                     {formatNum(row.ad.minAmount, 0)} - {formatNum(row.ad.maxAmount, 0)}
                   </span>
@@ -222,7 +224,7 @@ export const P2pMarketView: React.FC = () => {
                     onClick={() => setTakeAd(row)}
                     className="w-full min-h-[42px] gc-btn-gold text-xs"
                   >
-                    {row.ad.side === 'sell' ? (isAr ? 'شراء الآن' : 'Buy') : isAr ? 'بيع الآن' : 'Sell'}
+                    {row.ad.side === 'sell' ? 'شراء الآن' : 'بيع الآن'}
                   </button>
                 )}
               </div>
@@ -234,24 +236,27 @@ export const P2pMarketView: React.FC = () => {
       {tab === 'my_trades' && (
         <div className="space-y-4">
           {trades.length === 0 ? (
-            <EmptyStateCard
-              icon={<Handshake className="w-7 h-7" />}
-              title={isAr ? 'لا توجد صفقات P2P' : 'No P2P trades'}
-            />
+            <EmptyStateCard icon={<Handshake className="w-7 h-7" />} title="لا توجد صفقات حالياً" />
           ) : (
             trades.map((row) => {
               const tr = row.trade;
               const isBuyer = tr.buyerId === user?.id;
+              const canMarkPaid = isBuyer && ['pending_payment', 'escrowed'].includes(tr.status);
+              const canRelease = !isBuyer && ['pending_payment', 'escrowed', 'paid'].includes(tr.status);
+              const canDispute = ['pending_payment', 'escrowed', 'paid'].includes(tr.status);
+
               return (
                 <div key={tr.id} className="gc-card p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-sm text-[#111827] dark:text-white">
                       {tr.tradeRef} · {row.coinSymbol}
                     </span>
-                    <span className="text-xs font-bold text-[#9A7209]">{tr.status}</span>
+                    <span className="text-xs font-bold text-[#9A7209]">
+                      {translateStatusAr(tr.status)}
+                    </span>
                   </div>
                   <p className="text-xs font-mono-num text-[#6B7280]">
-                    {formatNum(tr.amount, 4)} {row.coinSymbol} · ${formatNum(tr.fiatTotalUsd, 2)}
+                    {formatNum(tr.amount, 4)} {row.coinSymbol} · ${formatNum(tr.totalUsd, 2)}
                   </p>
 
                   <div className="flex flex-wrap gap-2">
@@ -261,37 +266,39 @@ export const P2pMarketView: React.FC = () => {
                       className="min-h-[38px] px-3.5 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-bold flex items-center gap-1"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'الدردشة' : 'Chat'}</span>
+                      <span>الدردشة</span>
                     </button>
 
-                    {isBuyer && tr.status === 'escrowed' && (
+                    {canMarkPaid && (
                       <button
                         type="button"
-                        onClick={() => tradeAction(tr.id, 'mark-paid', { proofNote: 'Paid' })}
+                        onClick={() => tradeAction(tr.id, 'mark-paid', { proofNote: 'تم الدفع' })}
                         className="min-h-[38px] px-4 gc-btn-gold text-xs"
                       >
-                        {isAr ? 'تم الدفع' : 'Mark Paid'}
+                        تم الدفع
                       </button>
                     )}
 
-                    {!isBuyer && ['escrowed', 'paid'].includes(tr.status) && (
+                    {canRelease && (
                       <button
                         type="button"
                         onClick={() => tradeAction(tr.id, 'release')}
                         className="min-h-[38px] px-4 rounded-full bg-[#10B981] text-white text-xs font-bold"
                       >
-                        {isAr ? 'تحرير الضمان' : 'Release Escrow'}
+                        تحرير الضمان
                       </button>
                     )}
 
-                    {['escrowed', 'paid'].includes(tr.status) && (
+                    {canDispute && (
                       <button
                         type="button"
-                        onClick={() => tradeAction(tr.id, 'dispute', { reason: 'Dispute opened' })}
+                        onClick={() =>
+                          tradeAction(tr.id, 'dispute', { reason: 'نزاع مفتوح من أحد الطرفين' })
+                        }
                         className="min-h-[38px] px-3.5 rounded-full bg-red-50 text-red-600 text-xs font-bold flex items-center gap-1"
                       >
                         <ShieldAlert className="w-3.5 h-3.5" />
-                        <span>{isAr ? 'نزاع' : 'Dispute'}</span>
+                        <span>نزاع</span>
                       </button>
                     )}
                   </div>
@@ -305,34 +312,29 @@ export const P2pMarketView: React.FC = () => {
       {tab === 'my_ads' && (
         <div className="space-y-3">
           {myAds.length === 0 ? (
-            <EmptyStateCard
-              icon={<Plus className="w-7 h-7" />}
-              title={isAr ? 'لا توجد إعلانات خاصة بك' : 'No ads yet'}
-            />
+            <EmptyStateCard icon={<Plus className="w-7 h-7" />} title="لا توجد إعلانات خاصة بك" />
           ) : (
             myAds.map((row) => (
               <div key={row.ad.id} className="gc-card p-4 flex items-center justify-between">
                 <div>
                   <p className="font-extrabold text-sm text-[#111827] dark:text-white">
-                    {row.ad.side === 'sell' ? (isAr ? 'بيع' : 'Sell') : isAr ? 'شراء' : 'Buy'}{' '}
-                    {row.coinSymbol}
+                    {row.ad.side === 'sell' ? 'بيع' : 'شراء'} {row.coinSymbol}
                   </p>
                   <p className="text-xs font-mono-num text-[#6B7280]">
                     {formatNum(row.ad.availableAmount, 2)} @ ${formatNum(row.ad.priceUsd, 2)}
                   </p>
                 </div>
-                <span className="text-xs font-bold text-[#10B981]">{isAr ? 'نشط' : 'Active'}</span>
+                <span className="text-xs font-bold text-[#10B981]">نشط</span>
               </div>
             ))
           )}
         </div>
       )}
 
-      {/* New Ad Sheet */}
       <BottomSheet
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={isAr ? 'إعلان P2P جديد' : 'New P2P Ad'}
+        title="إعلان تداول مباشر جديد"
       >
         <form onSubmit={handleCreateAd} className="space-y-3.5">
           <div className="gc-pill-track grid grid-cols-2 gap-1">
@@ -341,14 +343,14 @@ export const P2pMarketView: React.FC = () => {
               onClick={() => setSide('sell')}
               className={`min-h-[38px] text-xs ${side === 'sell' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
             >
-              {isAr ? 'بيع' : 'Sell'}
+              بيع
             </button>
             <button
               type="button"
               onClick={() => setSide('buy')}
               className={`min-h-[38px] text-xs ${side === 'buy' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
             >
-              {isAr ? 'شراء' : 'Buy'}
+              شراء
             </button>
           </div>
           <select value={coinId} onChange={(e) => setCoinId(Number(e.target.value))} className="gc-input">
@@ -365,7 +367,7 @@ export const P2pMarketView: React.FC = () => {
               required
               value={priceUsd}
               onChange={(e) => setPriceUsd(e.target.value)}
-              placeholder={isAr ? 'السعر USD' : 'Price USD'}
+              placeholder="السعر بالدولار"
               className="gc-input font-mono-num"
             />
             <input
@@ -374,7 +376,7 @@ export const P2pMarketView: React.FC = () => {
               required
               value={availableAmount}
               onChange={(e) => setAvailableAmount(e.target.value)}
-              placeholder={isAr ? 'الكمية المتاحة' : 'Available Qty'}
+              placeholder="الكمية المتاحة"
               className="gc-input font-mono-num"
             />
           </div>
@@ -385,7 +387,7 @@ export const P2pMarketView: React.FC = () => {
               required
               value={minAmount}
               onChange={(e) => setMinAmount(e.target.value)}
-              placeholder={isAr ? 'الحد الأدنى' : 'Min'}
+              placeholder="الحد الأدنى"
               className="gc-input font-mono-num"
             />
             <input
@@ -394,7 +396,7 @@ export const P2pMarketView: React.FC = () => {
               required
               value={maxAmount}
               onChange={(e) => setMaxAmount(e.target.value)}
-              placeholder={isAr ? 'الحد الأقصى' : 'Max'}
+              placeholder="الحد الأقصى"
               className="gc-input font-mono-num"
             />
           </div>
@@ -402,25 +404,22 @@ export const P2pMarketView: React.FC = () => {
             type="text"
             value={terms}
             onChange={(e) => setTerms(e.target.value)}
-            placeholder={isAr ? 'شروط الدفع (اختياري)' : 'Terms (optional)'}
+            placeholder="شروط الدفع (اختياري)"
             className="gc-input"
           />
           <p className="text-[11px] text-[#6B7280]">
-            {isAr
-              ? 'الرسوم: 0.2% رسوم المنصة + 0.1% لمنشئ العملة.'
-              : 'Fees: 0.2% platform + 0.1% coin creator.'}
+            الرسوم: 0.2% رسوم المنصة + 0.1% لمنشئ العملة.
           </p>
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'نشر الإعلان' : 'Publish Ad'}
+            نشر الإعلان
           </button>
         </form>
       </BottomSheet>
 
-      {/* Take Ad Sheet */}
       <BottomSheet
         open={Boolean(takeAd)}
         onClose={() => setTakeAd(null)}
-        title={isAr ? `بدء صفقة مع @${takeAd?.username}` : `Trade with @${takeAd?.username}`}
+        title={`بدء صفقة مع @${takeAd?.username || ''}`}
       >
         <form onSubmit={handleInitiateTrade} className="space-y-4">
           <input
@@ -429,25 +428,24 @@ export const P2pMarketView: React.FC = () => {
             required
             value={takeAmount}
             onChange={(e) => setTakeAmount(e.target.value)}
-            placeholder={isAr ? `الكمية (${takeAd?.coinSymbol})` : 'Amount'}
+            placeholder={`الكمية (${takeAd?.coinSymbol || ''})`}
             className="gc-input font-mono-num"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'تأكيد وفتح الضمان' : 'Confirm Escrow Trade'}
+            تأكيد وفتح الضمان
           </button>
         </form>
       </BottomSheet>
 
-      {/* Trade Chat Sheet */}
       <BottomSheet
         open={chatTradeId !== null}
         onClose={() => setChatTradeId(null)}
-        title={isAr ? 'دردشة الصفقة' : 'Trade Chat'}
+        title="دردشة الصفقة"
       >
         <div className="space-y-3">
           <div className="max-h-60 overflow-y-auto space-y-2 p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
             {chatMsgs.length === 0 ? (
-              <p className="text-xs text-[#6B7280] text-center">{isAr ? 'لا توجد رسائل بعد.' : 'No messages.'}</p>
+              <p className="text-xs text-[#6B7280] text-center">لا توجد رسائل بعد.</p>
             ) : (
               chatMsgs.map((m) => (
                 <div key={m.msg.id} className="text-xs">
@@ -462,7 +460,7 @@ export const P2pMarketView: React.FC = () => {
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder={isAr ? 'اكتب رسالة...' : 'Message...'}
+              placeholder="اكتب رسالة..."
               className="gc-input flex-1"
             />
             <button type="submit" className="w-12 h-12 rounded-2xl gc-btn-gold flex items-center justify-center">
@@ -476,8 +474,7 @@ export const P2pMarketView: React.FC = () => {
 };
 
 export const OtcMarketView: React.FC = () => {
-  const { lang, user, apiFetch, pushToast, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { user, apiFetch, pushToast, wsTick } = useApp();
 
   const [tab, setTab] = useState<'all' | 'mine' | 'others'>('all');
   const [offers, setOffers] = useState<any[]>([]);
@@ -521,11 +518,11 @@ export const OtcMarketView: React.FC = () => {
           terms,
         }),
       });
-      pushToast(isAr ? 'تم نشر عرض OTC' : 'OTC Offer published', undefined, 'success');
+      pushToast('تم نشر عرض الكميات الكبيرة بنجاح', undefined, 'success');
       setCreateOpen(false);
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر نشر العرض', err.message, 'error');
     }
   };
 
@@ -535,10 +532,10 @@ export const OtcMarketView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ amount: qty }),
       });
-      pushToast(isAr ? 'تم تنفيذ صفقة OTC بنجاح' : 'OTC Offer settled', undefined, 'success');
+      pushToast('تم تنفيذ الصفقة الكبيرة بنجاح', undefined, 'success');
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'فشل تنفيذ العرض' : 'OTC settlement failed', err.message, 'error');
+      pushToast('فشل تنفيذ العرض', err.message, 'error');
     }
   };
 
@@ -551,8 +548,8 @@ export const OtcMarketView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'سوق OTC' : 'OTC Market'}
-        subtitle={isAr ? 'صفقات الكميات الكبيرة · رسوم المنصة 0.3%' : 'Block OTC Deals · 0.3% fee'}
+        title="سوق الصفقات الكبيرة"
+        subtitle="تسوية فورية للكميات الكبيرة · رسوم المنصة 0.3%"
         action={
           <button
             type="button"
@@ -560,7 +557,7 @@ export const OtcMarketView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'عرض OTC' : 'OTC Offer'}</span>
+            <span>عرض جديد</span>
           </button>
         }
       />
@@ -571,29 +568,29 @@ export const OtcMarketView: React.FC = () => {
           onClick={() => setTab('all')}
           className={`min-h-[40px] text-xs ${tab === 'all' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'كل العروض' : 'All Offers'}
+          كل العروض
         </button>
         <button
           type="button"
           onClick={() => setTab('mine')}
           className={`min-h-[40px] text-xs ${tab === 'mine' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'عروضي' : 'My Offers'}
+          عروضي
         </button>
         <button
           type="button"
           onClick={() => setTab('others')}
           className={`min-h-[40px] text-xs ${tab === 'others' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'عروض الآخرين' : 'Others'}
+          عروض الآخرين
         </button>
       </div>
 
       {filtered.length === 0 ? (
         <EmptyStateCard
           icon={<Handshake className="w-7 h-7" />}
-          title={isAr ? 'لا توجد عروض OTC' : 'No OTC offers'}
-          description={isAr ? 'أنشئ عرض بيع أو شراء فوري بكميات كبيرة.' : 'Post an instant OTC block offer.'}
+          title="لا توجد عروض حالياً"
+          description="أنشئ عرض بيع أو شراء فوري بكميات كبيرة."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -601,13 +598,20 @@ export const OtcMarketView: React.FC = () => {
             <div key={r.ad.id} className="gc-card p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <CoinAvatar symbol={r.coinSymbol} size="sm" />
+                  <CoinAvatar symbol={r.coinSymbol} isNative={r.coinIsNative} size="sm" />
                   <div>
-                    <p className="font-extrabold text-sm text-[#111827] dark:text-white">
-                      {r.ad.side === 'sell' ? (isAr ? 'عرض بيع' : 'Sell Offer') : isAr ? 'طلب شراء' : 'Buy Offer'}{' '}
-                      {r.coinSymbol}
+                    <div className="flex items-center gap-1">
+                      <p className="font-extrabold text-sm text-[#111827] dark:text-white">
+                        {r.ad.side === 'sell' ? 'عرض بيع' : 'طلب شراء'} {r.coinSymbol}
+                      </p>
+                      {(r.coinIsVerified || r.coinIsNative) && (
+                        <VerifiedBadge className="w-3.5 h-3.5" />
+                      )}
+                    </div>
+                    <p className="text-xs text-[#6B7280] flex items-center gap-1">
+                      <span>@{r.username}</span>
+                      {r.isVerified && <VerifiedBadge className="w-3 h-3" />}
                     </p>
-                    <p className="text-xs text-[#6B7280]">@{r.username}</p>
                   </div>
                 </div>
                 <span className="font-mono-num text-sm font-extrabold text-[#9A7209]">
@@ -616,7 +620,7 @@ export const OtcMarketView: React.FC = () => {
               </div>
 
               <div className="flex justify-between text-xs bg-[#F8F9FB] dark:bg-slate-900 rounded-2xl p-3">
-                <span className="text-[#6B7280]">{isAr ? 'الكمية:' : 'Quantity:'}</span>
+                <span className="text-[#6B7280]">الكمية:</span>
                 <span className="font-mono-num font-bold text-[#111827] dark:text-white">
                   {formatNum(r.ad.availableAmount, 4)} {r.coinSymbol}
                 </span>
@@ -629,7 +633,7 @@ export const OtcMarketView: React.FC = () => {
                   className="w-full min-h-[42px] gc-btn-gold text-xs flex items-center justify-center gap-1.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isAr ? 'أقبل العرض' : 'Accept Offer'}</span>
+                  <span>قبول وتنفيذ العرض</span>
                 </button>
               )}
             </div>
@@ -640,7 +644,7 @@ export const OtcMarketView: React.FC = () => {
       <BottomSheet
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={isAr ? 'إنشاء عرض OTC' : 'New OTC Offer'}
+        title="إنشاء عرض صفقة كبيرة"
       >
         <form onSubmit={handleCreateOtc} className="space-y-3.5">
           <div className="gc-pill-track grid grid-cols-2 gap-1">
@@ -649,19 +653,19 @@ export const OtcMarketView: React.FC = () => {
               onClick={() => setSide('sell')}
               className={`min-h-[38px] text-xs ${side === 'sell' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
             >
-              {isAr ? 'بيع عملة مقابل GCO' : 'Sell for GCO'}
+              بيع عملة مقابل GCO
             </button>
             <button
               type="button"
               onClick={() => setSide('buy')}
               className={`min-h-[38px] text-xs ${side === 'buy' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
             >
-              {isAr ? 'شراء عملة بـ GCO' : 'Buy with GCO'}
+              شراء عملة بـ GCO
             </button>
           </div>
           {coins.length === 0 ? (
             <p className="text-xs text-red-500">
-              {isAr ? 'يجب وجود عملات مدرجة غير GCO لإنشاء عرض OTC.' : 'Requires listed custom coins.'}
+              يجب وجود عملات مدرجة غير GCO لإنشاء عرض صفقة كبيرة.
             </p>
           ) : (
             <select value={coinId} onChange={(e) => setCoinId(Number(e.target.value))} className="gc-input">
@@ -678,7 +682,7 @@ export const OtcMarketView: React.FC = () => {
             required
             value={priceUsd}
             onChange={(e) => setPriceUsd(e.target.value)}
-            placeholder={isAr ? 'السعر لكل وحدة بـ GCO' : 'Price per unit (GCO)'}
+            placeholder="السعر لكل وحدة بـ GCO"
             className="gc-input font-mono-num"
           />
           <input
@@ -687,21 +691,19 @@ export const OtcMarketView: React.FC = () => {
             required
             value={availableAmount}
             onChange={(e) => setAvailableAmount(e.target.value)}
-            placeholder={isAr ? 'الكمية الإجمالية' : 'Total Quantity'}
+            placeholder="الكمية الإجمالية"
             className="gc-input font-mono-num"
           />
           <input
             type="text"
             value={terms}
             onChange={(e) => setTerms(e.target.value)}
-            placeholder={isAr ? 'ملاحظات الصفقة (اختياري)' : 'Terms (optional)'}
+            placeholder="ملاحظات الصفقة (اختياري)"
             className="gc-input"
           />
-          <p className="text-[11px] text-[#6B7280]">
-            {isAr ? 'رسوم تسوية OTC الفورية: 0.3% للمنصة.' : 'OTC settlement fee: 0.3% platform fee.'}
-          </p>
+          <p className="text-[11px] text-[#6B7280]">رسوم التسوية الفورية: 0.3% للمنصة.</p>
           <button type="submit" disabled={coins.length === 0} className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'نشر عرض OTC' : 'Publish OTC Offer'}
+            نشر العرض
           </button>
         </form>
       </BottomSheet>

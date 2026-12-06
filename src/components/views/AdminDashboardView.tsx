@@ -4,35 +4,85 @@ import {
   BookOpen,
   Check,
   Coins,
+  Edit3,
   FileText,
   Gift,
   Landmark,
+  Layers,
+  Lock,
+  Megaphone,
+  PiggyBank,
   RotateCcw,
+  Search,
   Settings,
   Shield,
+  ShieldCheck,
   Trash2,
+  Unlock,
   Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
-import { t } from '../../i18n.ts';
-import { EmptyStateCard, SubPageHeader, formatNum } from '../ui/PagePrimitives.tsx';
+import {
+  BottomSheet,
+  CoinAvatar,
+  EmptyStateCard,
+  formatNum,
+  SubPageHeader,
+  translateRoleAr,
+  translateStatusAr,
+  translateTierAr,
+  VerifiedBadge,
+} from '../ui/PagePrimitives.tsx';
 
 type AdminTab =
+  | 'overview'
   | 'requests'
+  | 'referrals'
   | 'users'
   | 'coins'
+  | 'projects_ads'
+  | 'earn'
   | 'treasuries'
   | 'ledger'
-  | 'referrals'
   | 'learn'
   | 'settings';
 
 export const AdminDashboardView: React.FC = () => {
-  const { lang, navigateMore, apiFetch, pushToast, wsTick } = useApp();
-  const [tab, setTab] = useState<AdminTab>('requests');
+  const { navigateMore, apiFetch, pushToast, wsTick } = useApp();
+  const [tab, setTab] = useState<AdminTab>('overview');
   const [data, setData] = useState<any>(null);
+
+  const [userSearch, setUserSearch] = useState('');
   const [creditAmounts, setCreditAmounts] = useState<Record<number, string>>({});
+  const [broadcastForm, setBroadcastForm] = useState({
+    title: '',
+    body: '',
+    targetUserId: '',
+  });
+  const [sendingBroadcast, setSendingBroadcast] = useState(false);
+
+  const [editingCoin, setEditingCoin] = useState<any>(null);
+  const [coinEditForm, setCoinEditForm] = useState({
+    name: '',
+    description: '',
+    priceGco: '',
+    logoUrl: '',
+    telegramUrl: '',
+    twitterUrl: '',
+    websiteUrl: '',
+  });
+
+  const [earnForm, setEarnForm] = useState({
+    title: '',
+    type: 'flexible',
+    coinId: '',
+    durationDays: '30',
+    aprPct: '8',
+    minAmount: '10',
+    rewardBudgetRemaining: '10000',
+  });
+
   const [settingsForm, setSettingsForm] = useState<any>({});
   const [trTransfer, setTrTransfer] = useState({
     fromTreasuryId: '',
@@ -55,13 +105,35 @@ export const AdminDashboardView: React.FC = () => {
         setSettingsForm(res.settings || {});
       })
       .catch((err) => {
-        pushToast(err.message, undefined, 'error');
+        pushToast(err.message || 'تعذر تحميل بيانات الإدارة', undefined, 'error');
       });
   }, [apiFetch, pushToast]);
 
   useEffect(() => {
     load();
   }, [load, wsTick]);
+
+  const sendBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingBroadcast(true);
+    try {
+      const res = await apiFetch('/api/admin/broadcast', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: broadcastForm.title,
+          body: broadcastForm.body,
+          targetUserId: broadcastForm.targetUserId ? Number(broadcastForm.targetUserId) : undefined,
+        }),
+      });
+      setBroadcastForm({ title: '', body: '', targetUserId: '' });
+      pushToast(`تم إرسال الإشعار إلى ${res.recipientsCount} مستخدم`, undefined, 'success');
+      load();
+    } catch (err: any) {
+      pushToast(err.message || 'فشل إرسال الإشعار', undefined, 'error');
+    } finally {
+      setSendingBroadcast(false);
+    }
+  };
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,11 +142,7 @@ export const AdminDashboardView: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify(settingsForm),
       });
-      pushToast(
-        lang === 'ar' ? 'تم حفظ إعدادات المنصة' : 'Platform settings saved',
-        undefined,
-        'success'
-      );
+      pushToast('تم حفظ إعدادات المنصة وتطبيقها فوراً', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -87,20 +155,107 @@ export const AdminDashboardView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ action, ...extra }),
       });
-      pushToast(lang === 'ar' ? 'تم تنفيذ الإجراء' : 'Action completed', undefined, 'success');
+      pushToast('تم تنفيذ الإجراء الإداري بنجاح', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
     }
   };
 
-  const coinAction = async (coinId: number, action: string) => {
+  const coinAction = async (coinId: number, action: string, extra: Record<string, any> = {}) => {
     try {
       await apiFetch(`/api/admin/coins/${coinId}/action`, {
         method: 'POST',
+        body: JSON.stringify({ action, ...extra }),
+      });
+      pushToast('تم تحديث بيانات العملة بنجاح', undefined, 'success');
+      load();
+    } catch (err: any) {
+      pushToast(err.message, undefined, 'error');
+    }
+  };
+
+  const openEditCoinModal = (c: any) => {
+    setEditingCoin(c);
+    setCoinEditForm({
+      name: c.name || '',
+      description: c.description || '',
+      priceGco: c.priceGco || '1',
+      logoUrl: c.logoUrl || '',
+      telegramUrl: c.telegramUrl || '',
+      twitterUrl: c.twitterUrl || '',
+      websiteUrl: c.websiteUrl || '',
+    });
+  };
+
+  const saveCoinEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCoin) return;
+    await coinAction(editingCoin.id, 'update_info', {
+      name: coinEditForm.name,
+      description: coinEditForm.description,
+      logoUrl: coinEditForm.logoUrl,
+      telegramUrl: coinEditForm.telegramUrl,
+      twitterUrl: coinEditForm.twitterUrl,
+      websiteUrl: coinEditForm.websiteUrl,
+      ...(editingCoin.isNative ? {} : { priceGco: coinEditForm.priceGco }),
+    });
+    setEditingCoin(null);
+  };
+
+  const updateProjectStatus = async (projectId: number, status: string) => {
+    try {
+      await apiFetch(`/api/admin/projects/${projectId}/action`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+      });
+      pushToast('تم تحديث حالة المشروع', undefined, 'success');
+      load();
+    } catch (err: any) {
+      pushToast(err.message, undefined, 'error');
+    }
+  };
+
+  const p2pAdAction = async (adId: number, action: 'toggle_active' | 'delete') => {
+    try {
+      await apiFetch(`/api/admin/p2p-ads/${adId}/action`, {
+        method: 'POST',
         body: JSON.stringify({ action }),
       });
-      pushToast(lang === 'ar' ? 'تم تحديث العملة' : 'Coin updated', undefined, 'success');
+      pushToast(action === 'delete' ? 'تم حذف أو تعطيل الإعلان' : 'تم تحديث حالة الإعلان', undefined, 'success');
+      load();
+    } catch (err: any) {
+      pushToast(err.message, undefined, 'error');
+    }
+  };
+
+  const createEarnProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/admin/earn', {
+        method: 'POST',
+        body: JSON.stringify(earnForm),
+      });
+      setEarnForm({
+        title: '',
+        type: 'flexible',
+        coinId: '',
+        durationDays: '30',
+        aprPct: '8',
+        minAmount: '10',
+        rewardBudgetRemaining: '10000',
+      });
+      pushToast('تم إنشاء خطة الادخار بنجاح', undefined, 'success');
+      load();
+    } catch (err: any) {
+      pushToast(err.message, undefined, 'error');
+    }
+  };
+
+  const toggleEarnProduct = async (id: number) => {
+    try {
+      await apiFetch(`/api/admin/earn/${id}/toggle`, { method: 'POST' });
+      pushToast('تم تحديث حالة خطة الادخار', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -114,13 +269,7 @@ export const AdminDashboardView: React.FC = () => {
         body: JSON.stringify({ decision }),
       });
       pushToast(
-        decision === 'approved'
-          ? lang === 'ar'
-            ? 'تمت الموافقة والتسوية في الدفتر المحاسبي'
-            : 'Approved and settled'
-          : lang === 'ar'
-          ? 'تم رفض الطلب'
-          : 'Rejected',
+        decision === 'approved' ? 'تمت الموافقة والتسوية في الدفتر المحاسبي' : 'تم رفض الطلب',
         undefined,
         'success'
       );
@@ -139,7 +288,7 @@ export const AdminDashboardView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ resolution }),
       });
-      pushToast(lang === 'ar' ? 'تم حسم النزاع' : 'Dispute resolved', undefined, 'success');
+      pushToast('تم حسم النزاع وتحديث الضمان المالي', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -152,7 +301,7 @@ export const AdminDashboardView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ status }),
       });
-      pushToast(lang === 'ar' ? 'تم تحديث حالة التطبيق' : 'Mini-App updated', undefined, 'success');
+      pushToast('تم تحديث حالة التطبيق المصغر', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -167,11 +316,7 @@ export const AdminDashboardView: React.FC = () => {
         body: JSON.stringify(trTransfer),
       });
       setTrTransfer({ fromTreasuryId: '', toTreasuryId: '', amount: '', reason: '' });
-      pushToast(
-        lang === 'ar' ? 'تم التحويل بين الخزائن' : 'Treasury transfer executed',
-        undefined,
-        'success'
-      );
+      pushToast('تم التحويل بين الخزائن بنجاح', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -182,13 +327,9 @@ export const AdminDashboardView: React.FC = () => {
     try {
       await apiFetch(`/api/admin/ledger/${txId}/reverse`, {
         method: 'POST',
-        body: JSON.stringify({ reason: 'Admin Master Reversal' }),
+        body: JSON.stringify({ reason: 'عكس إداري معتمد من لوحة التحكم' }),
       });
-      pushToast(
-        lang === 'ar' ? 'تم عكس القيد المحاسبي بأمان' : 'Ledger transaction reversed',
-        undefined,
-        'success'
-      );
+      pushToast('تم عكس القيد المحاسبي بأمان', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -204,7 +345,7 @@ export const AdminDashboardView: React.FC = () => {
         body: JSON.stringify({ message: msg, status: 'resolved' }),
       });
       setTicketReply((p) => ({ ...p, [id]: '' }));
-      pushToast(lang === 'ar' ? 'تم إرسال الرد وإغلاق التذكرة' : 'Replied and resolved', undefined, 'success');
+      pushToast('تم إرسال الرد وإغلاق التذكرة', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -218,13 +359,7 @@ export const AdminDashboardView: React.FC = () => {
         body: JSON.stringify({ decision }),
       });
       pushToast(
-        decision === 'approved'
-          ? lang === 'ar'
-            ? 'تم اعتماد الإحالة وصرف 2 GCO للمُحيل'
-            : 'Referral approved & 2 GCO credited'
-          : lang === 'ar'
-          ? 'تم رفض مكافأة الإحالة'
-          : 'Referral rejected',
+        decision === 'approved' ? 'تم اعتماد الإحالة وصرف 2 GCO للمُحيل' : 'تم رفض مكافأة الإحالة',
         undefined,
         'success'
       );
@@ -242,7 +377,7 @@ export const AdminDashboardView: React.FC = () => {
         body: JSON.stringify(learnForm),
       });
       setLearnForm({ category: 'news', title: '', summary: '', content: '' });
-      pushToast(lang === 'ar' ? 'تم نشر المقال بنجاح' : 'Article published', undefined, 'success');
+      pushToast('تم نشر المقال بنجاح', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -252,49 +387,62 @@ export const AdminDashboardView: React.FC = () => {
   const deleteLearnArticle = async (id: number) => {
     try {
       await apiFetch(`/api/admin/learn/${id}`, { method: 'DELETE' });
-      pushToast(lang === 'ar' ? 'تم حذف المقال' : 'Article deleted', undefined, 'info');
+      pushToast('تم حذف المقال', undefined, 'info');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
     }
   };
 
-  const tabs: Array<{ id: AdminTab; ar: string; en: string; icon: React.ComponentType<any>; badge?: number }> = [
-    { id: 'requests', ar: 'الطلبات والنزاعات', en: 'Requests', icon: FileText },
+  const stats = data?.stats || {};
+  const pendingActionCount =
+    (stats.pendingFinCount || 0) + (stats.disputedTradesCount || 0) + (stats.openTicketsCount || 0);
+
+  const tabs: Array<{ id: AdminTab; label: string; icon: React.ComponentType<any>; badge?: number }> = [
+    { id: 'overview', label: 'نظرة وبث', icon: Megaphone },
+    { id: 'requests', label: 'الطلبات والنزاعات', icon: FileText, badge: pendingActionCount },
     {
       id: 'referrals',
-      ar: 'مكافآت الإحالة',
-      en: 'Referrals',
+      label: 'مكافآت الإحالة',
       icon: Gift,
       badge: (data?.pendingReferrals || []).length,
     },
-    { id: 'users', ar: 'المستخدمون', en: 'Users', icon: Users },
-    { id: 'coins', ar: 'العملات', en: 'Coins', icon: Coins },
-    { id: 'treasuries', ar: 'الخزائن', en: 'Treasuries', icon: Landmark },
-    { id: 'ledger', ar: 'الدفتر والتدقيق', en: 'Ledger', icon: RotateCcw },
-    { id: 'learn', ar: 'الأخبار والتعلّم', en: 'Learn CMS', icon: BookOpen },
-    { id: 'settings', ar: 'الرسوم والإعدادات', en: 'Settings', icon: Settings },
+    { id: 'users', label: 'المستخدمون', icon: Users },
+    { id: 'coins', label: 'العملات والتوثيق', icon: Coins },
+    { id: 'projects_ads', label: 'المشاريع والإعلانات', icon: Layers },
+    { id: 'earn', label: 'خطط الادخار', icon: PiggyBank },
+    { id: 'treasuries', label: 'الخزائن', icon: Landmark },
+    { id: 'ledger', label: 'الدفتر والتدقيق', icon: RotateCcw },
+    { id: 'learn', label: 'الأخبار والتعلّم', icon: BookOpen },
+    { id: 'settings', label: 'الرسوم والإعدادات', icon: Settings },
   ];
+
+  const filteredUsers = (data?.users || []).filter((u: any) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(u.username || '').toLowerCase().includes(q) ||
+      String(u.email || '').toLowerCase().includes(q) ||
+      String(u.uid || '').toLowerCase().includes(q) ||
+      String(u.displayName || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-5 pb-4">
       <SubPageHeader
-        title={t(lang, 'admin')}
-        subtitle={
-          lang === 'ar'
-            ? 'التحكم الكامل بالمنصة والرسوم والخزائن والدفتر المزدوج'
-            : 'Full Platform Governance & Double-Entry Ledger Control'
-        }
+        title="لوحة الإدارة المركزية"
+        subtitle="التحكم الكامل بالمستخدمين والعملات والتوثيق والخزائن والرسوم"
         onBack={() => navigateMore('hub')}
         action={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300 text-xs font-extrabold">
             <Shield className="w-3.5 h-3.5" />
-            <span>Admin</span>
+            <span>صلاحية المسؤول الأعلى</span>
           </span>
         }
       />
 
-      {/* Scrollable Pill Navigation */}
+      {/* Scrollable Navigation Pills */}
       <div className="gc-pill-track flex items-center gap-1 overflow-x-auto no-scrollbar">
         {tabs.map((item) => {
           const Icon = item.icon;
@@ -311,7 +459,7 @@ export const AdminDashboardView: React.FC = () => {
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? item.ar : item.en}</span>
+              <span>{item.label}</span>
               {!!item.badge && item.badge > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-mono-num leading-none">
                   {item.badge}
@@ -322,17 +470,125 @@ export const AdminDashboardView: React.FC = () => {
         })}
       </div>
 
-      {/* Tab: Finance Requests, P2P Disputes, Mini-Apps & Support Tickets */}
+      {/* Tab 1: Overview KPIs & Broadcast */}
+      {tab === 'overview' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="gc-card p-4">
+              <p className="text-[11px] font-semibold text-[#6B7280]">إجمالي المستخدمين</p>
+              <p className="font-mono-num text-xl font-extrabold text-[#111827] dark:text-white mt-1">
+                {stats.totalUsers ?? 0}
+              </p>
+              <p className="text-[11px] text-[#10B981] font-bold mt-0.5">
+                موثق: {stats.verifiedUsers ?? 0} · محظور: {stats.bannedUsers ?? 0}
+              </p>
+            </div>
+            <div className="gc-card p-4">
+              <p className="text-[11px] font-semibold text-[#6B7280]">العملات المسجلة</p>
+              <p className="font-mono-num text-xl font-extrabold text-[#9A7209] dark:text-amber-400 mt-1">
+                {stats.totalCoins ?? 0}
+              </p>
+              <p className="text-[11px] text-[#6B7280] font-semibold mt-0.5">
+                موثقة: {stats.verifiedCoins ?? 0} · موقوفة: {stats.suspendedCoins ?? 0}
+              </p>
+            </div>
+            <div className="gc-card p-4">
+              <p className="text-[11px] font-semibold text-[#6B7280]">المعلّقات والنزاعات</p>
+              <p className="font-mono-num text-xl font-extrabold text-red-500 mt-1">
+                {(stats.pendingFinCount ?? 0) + (stats.disputedTradesCount ?? 0)}
+              </p>
+              <p className="text-[11px] text-[#6B7280] font-semibold mt-0.5">
+                مالية: {stats.pendingFinCount ?? 0} · نزاعات: {stats.disputedTradesCount ?? 0}
+              </p>
+            </div>
+            <div className="gc-card p-4">
+              <p className="text-[11px] font-semibold text-[#6B7280]">التذاكر والإعلانات</p>
+              <p className="font-mono-num text-xl font-extrabold text-[#111827] dark:text-white mt-1">
+                {stats.openTicketsCount ?? 0} تذكرة
+              </p>
+              <p className="text-[11px] text-[#6B7280] font-semibold mt-0.5">
+                إعلانات نشطة: {stats.activeAdsCount ?? 0} · ادخار: {stats.activeEarnCount ?? 0}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={sendBroadcast} className="gc-card p-5 space-y-3.5">
+            <div className="flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-[#9A7209]" />
+              <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
+                بث إشعار فوري للمستخدمين (مع التنبيه الصوتي)
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input
+                value={broadcastForm.title}
+                onChange={(e) => setBroadcastForm((p) => ({ ...p, title: e.target.value }))}
+                placeholder="عنوان الإشعار..."
+                required
+                className="gc-input text-xs md:col-span-2"
+              />
+              <select
+                value={broadcastForm.targetUserId}
+                onChange={(e) => setBroadcastForm((p) => ({ ...p, targetUserId: e.target.value }))}
+                className="gc-input text-xs"
+              >
+                <option value="">جميع المستخدمين النشطين</option>
+                {(data?.users || []).map((u: any) => (
+                  <option key={u.id} value={u.id}>
+                    @{u.username} ({u.displayName})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              rows={3}
+              value={broadcastForm.body}
+              onChange={(e) => setBroadcastForm((p) => ({ ...p, body: e.target.value }))}
+              placeholder="نص الرسالة أو التنبيه الذي سيصل إلى المستخدمين..."
+              required
+              className="gc-input py-3 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={sendingBroadcast}
+              className="gc-btn-gold min-h-[44px] px-6 text-xs"
+            >
+              {sendingBroadcast ? 'جاري الإرسال...' : 'إرسال الإشعار الآن'}
+            </button>
+          </form>
+
+          {(data?.securityAlerts || []).length > 0 && (
+            <section className="gc-card p-5 space-y-3">
+              <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
+                أحدث تنبيهات الأمان في النظام
+              </h3>
+              <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
+                {data.securityAlerts.slice(0, 8).map((al: any) => (
+                  <div key={al.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-bold text-[#111827] dark:text-white">{al.message}</p>
+                      <p className="text-[11px] text-[#6B7280] mt-0.5">{al.eventType}</p>
+                    </div>
+                    <span className="font-mono-num text-[11px] text-[#6B7280] shrink-0">
+                      {new Date(al.createdAt).toLocaleString('ar-SA')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Requests & Disputes */}
       {tab === 'requests' && (
         <div className="space-y-5">
           <section className="gc-card p-5 space-y-3">
             <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar' ? 'طلبات الإيداع والسحب (GCO)' : 'Deposit & Withdrawal Requests'}
+              طلبات الإيداع والسحب (GCO)
             </h2>
             {(data?.financeRequests || []).length === 0 ? (
-              <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                {lang === 'ar' ? 'لا توجد طلبات حالياً.' : 'No requests yet.'}
-              </p>
+              <p className="text-xs text-[#6B7280]">لا توجد طلبات حالياً.</p>
             ) : (
               <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                 {data.financeRequests.map((item: any) => {
@@ -344,11 +600,11 @@ export const AdminDashboardView: React.FC = () => {
                     >
                       <div>
                         <p className="text-sm font-bold text-[#111827] dark:text-white">
-                          @{item.username} · {r.kind.toUpperCase()} ·{' '}
-                          <span className="font-mono-num">{formatNum(r.amountGco, 2)} GCO</span>
+                          @{item.username} · {r.type === 'deposit' ? 'إيداع' : 'سحب'} ·{' '}
+                          <span className="font-mono-num">{formatNum(r.amount, 2)} GCO</span>
                         </p>
-                        <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5">
-                          {r.method} · {r.accountDetails} · {r.status}
+                        <p className="text-xs text-[#6B7280] mt-0.5">
+                          {r.paymentMethod} · {r.paymentDetails} · {translateStatusAr(r.status)}
                         </p>
                       </div>
                       {r.status === 'pending' && (
@@ -359,7 +615,7 @@ export const AdminDashboardView: React.FC = () => {
                             className="min-h-[36px] px-3.5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"
                           >
                             <Check className="w-3.5 h-3.5" />
-                            <span>{lang === 'ar' ? 'موافقة' : 'Approve'}</span>
+                            <span>موافقة</span>
                           </button>
                           <button
                             type="button"
@@ -367,7 +623,7 @@ export const AdminDashboardView: React.FC = () => {
                             className="min-h-[36px] px-3.5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center gap-1"
                           >
                             <X className="w-3.5 h-3.5" />
-                            <span>{lang === 'ar' ? 'رفض' : 'Reject'}</span>
+                            <span>رفض</span>
                           </button>
                         </div>
                       )}
@@ -380,12 +636,10 @@ export const AdminDashboardView: React.FC = () => {
 
           <section className="gc-card p-5 space-y-3">
             <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar' ? 'صفقات ونزاعات P2P' : 'P2P Trades & Disputes'}
+              صفقات ونزاعات التداول المباشر
             </h2>
             {(data?.p2pTrades || []).length === 0 ? (
-              <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                {lang === 'ar' ? 'لا توجد صفقات P2P.' : 'No P2P trades.'}
-              </p>
+              <p className="text-xs text-[#6B7280]">لا توجد صفقات حالياً.</p>
             ) : (
               <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                 {(data?.p2pTrades || []).map((tr: any) => (
@@ -395,10 +649,10 @@ export const AdminDashboardView: React.FC = () => {
                   >
                     <div>
                       <p className="text-xs font-bold font-mono-num text-[#111827] dark:text-white">
-                        {tr.tradeRef} · {formatNum(tr.amount, 4)} · {tr.status}
+                        {tr.tradeRef} · {formatNum(tr.amount, 4)} · {translateStatusAr(tr.status)}
                       </p>
-                      <p className="text-[11px] text-[#6B7280] dark:text-slate-400">
-                        {tr.disputeReason || tr.fiatMethod}
+                      <p className="text-[11px] text-[#6B7280] mt-0.5">
+                        {tr.disputeReason || tr.paymentMethod}
                       </p>
                     </div>
                     {(tr.status === 'disputed' ||
@@ -410,14 +664,14 @@ export const AdminDashboardView: React.FC = () => {
                           onClick={() => resolveDispute(tr.id, 'release_to_buyer')}
                           className="min-h-[34px] px-3 rounded-full bg-emerald-600 text-white text-xs font-bold"
                         >
-                          {lang === 'ar' ? 'تحرير للمشتري' : 'Release Buyer'}
+                          تحرير للمشتري
                         </button>
                         <button
                           type="button"
                           onClick={() => resolveDispute(tr.id, 'refund_seller')}
                           className="min-h-[34px] px-3 rounded-full bg-red-500 text-white text-xs font-bold"
                         >
-                          {lang === 'ar' ? 'إرجاع للبائع' : 'Refund Seller'}
+                          إرجاع للبائع
                         </button>
                       </div>
                     )}
@@ -430,12 +684,10 @@ export const AdminDashboardView: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <section className="gc-card p-5 space-y-3">
               <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-                {lang === 'ar' ? 'مراجعة التطبيقات المصغرة' : 'Mini-Apps Review'}
+                مراجعة التطبيقات المصغرة
               </h3>
               {(data?.miniApps || []).length === 0 ? (
-                <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                  {lang === 'ar' ? 'لا توجد طلبات.' : 'No submissions.'}
-                </p>
+                <p className="text-xs text-[#6B7280]">لا توجد طلبات تطبيقات مصغرة.</p>
               ) : (
                 (data?.miniApps || []).map((app: any) => (
                   <div
@@ -444,7 +696,7 @@ export const AdminDashboardView: React.FC = () => {
                   >
                     <div>
                       <p className="text-xs font-bold text-[#111827] dark:text-white">{app.name}</p>
-                      <p className="text-[11px] text-[#6B7280] dark:text-slate-400">{app.status}</p>
+                      <p className="text-[11px] text-[#6B7280]">{translateStatusAr(app.status)}</p>
                     </div>
                     {app.status === 'pending' && (
                       <div className="flex gap-1.5">
@@ -453,14 +705,14 @@ export const AdminDashboardView: React.FC = () => {
                           onClick={() => reviewMiniApp(app.id, 'approved')}
                           className="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold"
                         >
-                          {lang === 'ar' ? 'قبول' : 'Approve'}
+                          قبول
                         </button>
                         <button
                           type="button"
                           onClick={() => reviewMiniApp(app.id, 'rejected')}
                           className="px-3 py-1.5 rounded-full bg-red-500 text-white text-xs font-bold"
                         >
-                          {lang === 'ar' ? 'رفض' : 'Reject'}
+                          رفض
                         </button>
                       </div>
                     )}
@@ -471,12 +723,10 @@ export const AdminDashboardView: React.FC = () => {
 
             <section className="gc-card p-5 space-y-3">
               <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-                {lang === 'ar' ? 'تذاكر الدعم الواردة' : 'Incoming Support Tickets'}
+                تذاكر الدعم الفني الواردة
               </h3>
               {(data?.tickets || []).length === 0 ? (
-                <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                  {lang === 'ar' ? 'لا توجد تذاكر.' : 'No tickets.'}
-                </p>
+                <p className="text-xs text-[#6B7280]">لا توجد تذاكر دعم حالياً.</p>
               ) : (
                 (data?.tickets || []).map((tk: any) => (
                   <div
@@ -484,7 +734,7 @@ export const AdminDashboardView: React.FC = () => {
                     className="py-2.5 space-y-2 border-b border-[#ECEEF2] dark:border-slate-800 last:border-b-0"
                   >
                     <p className="text-xs font-bold text-[#111827] dark:text-white">
-                      {tk.ticketRef} · {tk.subject} ({tk.status})
+                      {tk.ticketRef} · {tk.subject} ({translateStatusAr(tk.status)})
                     </p>
                     <div className="flex gap-2">
                       <input
@@ -492,7 +742,7 @@ export const AdminDashboardView: React.FC = () => {
                         onChange={(e) =>
                           setTicketReply((p) => ({ ...p, [tk.id]: e.target.value }))
                         }
-                        placeholder={lang === 'ar' ? 'رد وحل التذكرة...' : 'Reply & resolve...'}
+                        placeholder="اكتب الرد لإغلاق التذكرة..."
                         className="gc-input min-h-[38px] text-xs"
                       />
                       <button
@@ -500,7 +750,7 @@ export const AdminDashboardView: React.FC = () => {
                         onClick={() => replySupport(tk.id)}
                         className="gc-btn-gold px-4 min-h-[38px] text-xs shrink-0"
                       >
-                        {lang === 'ar' ? 'رد' : 'Reply'}
+                        رد
                       </button>
                     </div>
                   </div>
@@ -511,25 +761,21 @@ export const AdminDashboardView: React.FC = () => {
         </div>
       )}
 
-      {/* Tab: Pending Referrals Review (2 GCO) */}
+      {/* Tab 3: Pending Referrals */}
       {tab === 'referrals' && (
         <section className="gc-card p-5 space-y-3">
           <div>
             <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar'
-                ? 'مراجعة مكافآت الإحالة المعلقة (2 GCO)'
-                : 'Pending Referral Rewards Review (2 GCO)'}
+              مراجعة مكافآت الإحالة المعلقة (2 GCO)
             </h2>
-            <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5">
-              {lang === 'ar'
-                ? 'تُصرف مكافأة 2 GCO للمُحيل من خزينة المكافآت بعد اعتماد الإدارة.'
-                : 'Rewards are paid from TR-GCO-REWARDS upon admin approval.'}
+            <p className="text-xs text-[#6B7280] mt-0.5">
+              تُصرف مكافأة 2 GCO للمُحيل من خزينة مكافآت المنظومة بعد اعتماد الإدارة.
             </p>
           </div>
           {(data?.pendingReferrals || []).length === 0 ? (
             <EmptyStateCard
               icon={<Gift className="w-6 h-6" />}
-              title={lang === 'ar' ? 'لا توجد إحالات بانتظار المراجعة' : 'No pending referrals'}
+              title="لا توجد إحالات بانتظار المراجعة"
             />
           ) : (
             <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
@@ -542,8 +788,8 @@ export const AdminDashboardView: React.FC = () => {
                     <p className="text-sm font-bold text-[#111827] dark:text-white">
                       @{u.username} ({u.displayName})
                     </p>
-                    <p className="text-xs font-mono-num text-[#6B7280] dark:text-slate-400">
-                      UID: {u.uid} · Invited by User #{u.referredByUserId}
+                    <p className="text-xs font-mono-num text-[#6B7280] mt-0.5">
+                      معرف الحساب: {u.uid} · بدعوة من المستخدم #{u.referredByUserId}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -553,7 +799,7 @@ export const AdminDashboardView: React.FC = () => {
                       className="min-h-[36px] px-3.5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>{lang === 'ar' ? 'اعتماد (2 GCO)' : 'Approve (2 GCO)'}</span>
+                      <span>اعتماد (2 GCO)</span>
                     </button>
                     <button
                       type="button"
@@ -561,7 +807,7 @@ export const AdminDashboardView: React.FC = () => {
                       className="min-h-[36px] px-3.5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center gap-1"
                     >
                       <X className="w-3.5 h-3.5" />
-                      <span>{lang === 'ar' ? 'رفض' : 'Reject'}</span>
+                      <span>رفض</span>
                     </button>
                   </div>
                 </div>
@@ -571,33 +817,87 @@ export const AdminDashboardView: React.FC = () => {
         </section>
       )}
 
-      {/* Tab: Users */}
+      {/* Tab 4: Users Governance */}
       {tab === 'users' && (
-        <section className="gc-card p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {lang === 'ar'
-              ? 'إدارة المستخدمين والأرصدة والصلاحيات'
-              : 'User Governance & GCO Credit'}
-          </h2>
+        <section className="gc-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
+              إدارة المستخدمين والأرصدة والصلاحيات ({filteredUsers.length})
+            </h2>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-[#6B7280] absolute top-1/2 -translate-y-1/2 start-3.5" />
+              <input
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="بحث بالاسم أو البريد أو المعرف..."
+                className="gc-input min-h-[38px] ps-10 text-xs"
+              />
+            </div>
+          </div>
+
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
-            {(data?.users || []).map((u: any) => (
-              <div key={u.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-[#111827] dark:text-white">
-                    @{u.username} · {u.role} {u.isBanned ? '(BANNED)' : ''}
-                  </p>
-                  <p className="text-xs font-mono-num text-[#6B7280] dark:text-slate-400 mt-0.5">
-                    {u.uid} · {u.membershipTier} · {u.isVerified ? 'Verified' : 'Unverified'}
-                  </p>
+            {filteredUsers.map((u: any) => (
+              <div key={u.id} className="py-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-extrabold text-[#111827] dark:text-white">
+                        {u.displayName} (@{u.username})
+                      </span>
+                      {u.isVerified && <VerifiedBadge className="w-4 h-4" />}
+                      {u.isBanned && (
+                        <span className="px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 text-[10px] font-bold">
+                          محظور
+                        </span>
+                      )}
+                      {u.walletLocked && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 text-[10px] font-bold">
+                          محفظة مقفلة
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-mono-num text-[#6B7280] mt-0.5">
+                      {u.uid} · {u.email} · الدور: {translateRoleAr(u.role)} · العضوية: {translateTierAr(u.membershipTier)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={u.role}
+                      onChange={(e) => userAction(u.id, 'set_role', { role: e.target.value })}
+                      className="min-h-[34px] px-2.5 rounded-full border border-[#E5E7EB] dark:border-slate-700 bg-[#F8F9FB] dark:bg-slate-900 text-xs font-bold text-[#111827] dark:text-white"
+                    >
+                      <option value="user">مستخدم</option>
+                      <option value="support">دعم فني</option>
+                      <option value="moderator">مشرف</option>
+                      <option value="admin">مسؤول</option>
+                      <option value="super_admin">مدير أعلى</option>
+                    </select>
+
+                    <select
+                      value={u.membershipTier}
+                      onChange={(e) =>
+                        userAction(u.id, 'set_membership', { membershipTier: e.target.value })
+                      }
+                      className="min-h-[34px] px-2.5 rounded-full border border-[#E5E7EB] dark:border-slate-700 bg-[#F8F9FB] dark:bg-slate-900 text-xs font-bold text-[#111827] dark:text-white"
+                    >
+                      <option value="Free">مجانية</option>
+                      <option value="Silver">فضية</option>
+                      <option value="Gold">ذهبية</option>
+                      <option value="Platinum">بلاتينية</option>
+                      <option value="VIP">كبار الشخصيات</option>
+                    </select>
+                  </div>
                 </div>
+
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     value={creditAmounts[u.id] || ''}
                     onChange={(e) => setCreditAmounts((p) => ({ ...p, [u.id]: e.target.value }))}
-                    placeholder="GCO"
+                    placeholder="كمية GCO"
                     type="number"
                     step="0.01"
-                    className="w-24 min-h-[36px] px-3 rounded-full border border-[#E5E7EB] dark:border-slate-700 bg-[#F8F9FB] dark:bg-slate-900 text-xs font-mono-num text-[#111827] dark:text-white"
+                    className="w-28 min-h-[34px] px-3 rounded-full border border-[#E5E7EB] dark:border-slate-700 bg-[#F8F9FB] dark:bg-slate-900 text-xs font-mono-num text-[#111827] dark:text-white"
                   />
                   <button
                     type="button"
@@ -606,34 +906,47 @@ export const AdminDashboardView: React.FC = () => {
                         creditGcoAmount: creditAmounts[u.id] || '10',
                       })
                     }
-                    className="min-h-[36px] px-3 rounded-full bg-emerald-600 text-white text-xs font-bold"
+                    className="min-h-[34px] px-3 rounded-full bg-emerald-600 text-white text-xs font-bold"
                   >
-                    + GCO
+                    + إضافة GCO
                   </button>
-                  {!u.isVerified && (
-                    <button
-                      type="button"
-                      onClick={() => userAction(u.id, 'verify')}
-                      className="gc-btn-gold-soft min-h-[36px] px-3 text-xs"
-                    >
-                      {lang === 'ar' ? 'توثيق' : 'Verify'}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      userAction(u.id, 'debit_gco', {
+                        debitGcoAmount: creditAmounts[u.id] || '10',
+                      })
+                    }
+                    className="min-h-[34px] px-3 rounded-full bg-amber-600 text-white text-xs font-bold"
+                  >
+                    - خصم GCO
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => userAction(u.id, u.isVerified ? 'unverify' : 'verify')}
+                    className={`min-h-[34px] px-3 rounded-full text-xs font-bold ${
+                      u.isVerified
+                        ? 'border border-[#E5E7EB] dark:border-slate-700 text-[#6B7280]'
+                        : 'gc-btn-gold-soft'
+                    }`}
+                  >
+                    {u.isVerified ? 'إلغاء توثيق الحساب' : 'توثيق الحساب'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => userAction(u.id, u.walletLocked ? 'unlock_wallet' : 'lock_wallet')}
+                    className="min-h-[34px] px-3 rounded-full border border-[#E5E7EB] dark:border-slate-700 text-xs font-bold text-[#111827] dark:text-slate-200 flex items-center gap-1"
+                  >
+                    {u.walletLocked ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                    <span>{u.walletLocked ? 'فك قفل المحفظة' : 'قفل المحفظة'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => userAction(u.id, u.isBanned ? 'unban' : 'ban')}
-                    className="min-h-[36px] px-3 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold flex items-center gap-1"
+                    className="min-h-[34px] px-3 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold flex items-center gap-1"
                   >
                     <Ban className="w-3 h-3" />
-                    <span>
-                      {u.isBanned
-                        ? lang === 'ar'
-                          ? 'إلغاء الحظر'
-                          : 'Unban'
-                        : lang === 'ar'
-                        ? 'حظر'
-                        : 'Ban'}
-                    </span>
+                    <span>{u.isBanned ? 'إلغاء الحظر' : 'حظر'}</span>
                   </button>
                 </div>
               </div>
@@ -642,72 +955,301 @@ export const AdminDashboardView: React.FC = () => {
         </section>
       )}
 
-      {/* Tab: Coins */}
+      {/* Tab 5: Coins Verification & Management */}
       {tab === 'coins' && (
         <section className="gc-card p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {lang === 'ar'
-              ? 'إدارة العملات (GCO لا يمكن تعديل سعرها أو حذفها)'
-              : 'Coins Management'}
-          </h2>
+          <div>
+            <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
+              إدارة العملات وتوثيق شارة التحقق
+            </h2>
+            <p className="text-xs text-[#6B7280] mt-0.5">
+              يمكنك منح شارة التوثيق الرسمية للعملات المعتمدة، تمييزها، تعديل بياناتها، أو إيقاف تداولها (عملة GCO ثابتة 1 دولار وموثقة دائماً).
+            </p>
+          </div>
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
-            {(data?.coins || []).map((c: any) => (
-              <div key={c.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-[#111827] dark:text-white">
-                    {c.symbol} · {c.name}
-                  </p>
-                  <p className="text-xs font-mono-num text-[#6B7280] dark:text-slate-400 mt-0.5">
-                    {c.internalCoinId} · {formatNum(c.priceGco, 6)} GCO ·{' '}
-                    {c.tradingSuspended ? 'SUSPENDED' : 'ACTIVE'}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => coinAction(c.id, 'toggle_featured')}
-                    className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold ${
-                      c.isFeatured
-                        ? 'gc-pill-active'
-                        : 'border border-[#E5E7EB] dark:border-slate-700 text-[#6B7280] dark:text-slate-300'
-                    }`}
-                  >
-                    {c.isFeatured
-                      ? lang === 'ar'
-                        ? 'مميزة'
-                        : 'Featured'
-                      : lang === 'ar'
-                      ? 'تمييز'
-                      : 'Feature'}
-                  </button>
-                  {!c.isNative && (
+            {(data?.coins || []).map((c: any) => {
+              const verified = c.isNative || c.isVerified;
+              return (
+                <div key={c.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CoinAvatar symbol={c.symbol} logoUrl={c.logoUrl} isNative={c.isNative} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-extrabold text-[#111827] dark:text-white">
+                          {c.symbol} · {c.name}
+                        </span>
+                        {verified && <VerifiedBadge />}
+                        {c.isFeatured && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300 text-[10px] font-bold">
+                            مميزة
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-mono-num text-[#6B7280] mt-0.5">
+                        {c.internalCoinId} · {formatNum(c.priceGco, c.isNative ? 2 : 6)} GCO ·{' '}
+                        {c.tradingSuspended ? 'تداول موقوف' : 'تداول نشط'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!c.isNative && (
+                      <button
+                        type="button"
+                        onClick={() => coinAction(c.id, 'toggle_verified')}
+                        className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 ${
+                          c.isVerified
+                            ? 'bg-amber-500 text-white'
+                            : 'gc-btn-gold-soft'
+                        }`}
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>{c.isVerified ? 'موثقة (إلغاء التوثيق)' : 'توثيق العملة'}</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => coinAction(c.id, 'toggle_suspend')}
-                      className="min-h-[36px] px-3.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold"
+                      onClick={() => coinAction(c.id, 'toggle_featured')}
+                      className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold ${
+                        c.isFeatured
+                          ? 'gc-pill-active'
+                          : 'border border-[#E5E7EB] dark:border-slate-700 text-[#6B7280] dark:text-slate-300'
+                      }`}
                     >
-                      {c.tradingSuspended
-                        ? lang === 'ar'
-                          ? 'تفعيل التداول'
-                          : 'Resume'
-                        : lang === 'ar'
-                        ? 'إيقاف التداول'
-                        : 'Suspend'}
+                      {c.isFeatured ? 'مميزة' : 'تمييز'}
                     </button>
-                  )}
+
+                    <button
+                      type="button"
+                      onClick={() => openEditCoinModal(c)}
+                      className="min-h-[36px] px-3 rounded-full border border-[#E5E7EB] dark:border-slate-700 text-xs font-bold text-[#111827] dark:text-slate-200 flex items-center gap-1"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>تعديل</span>
+                    </button>
+
+                    {!c.isNative && (
+                      <button
+                        type="button"
+                        onClick={() => coinAction(c.id, 'toggle_suspend')}
+                        className="min-h-[36px] px-3.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold"
+                      >
+                        {c.tradingSuspended ? 'تفعيل التداول' : 'إيقاف التداول'}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
 
-      {/* Tab: Treasuries */}
+      {/* Tab 6: Projects & P2P/OTC Ads */}
+      {tab === 'projects_ads' && (
+        <div className="space-y-5">
+          <section className="gc-card p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
+              إدارة مشاريع التمويل والاستثمار
+            </h2>
+            {(data?.projects || []).length === 0 ? (
+              <p className="text-xs text-[#6B7280]">لا توجد مشاريع مسجلة.</p>
+            ) : (
+              <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
+                {(data?.projects || []).map((p: any) => (
+                  <div
+                    key={p.id}
+                    className="py-3 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-[#111827] dark:text-white">{p.name}</p>
+                      <p className="text-xs font-mono-num text-[#6B7280] mt-0.5">
+                        الهدف: {formatNum(p.fundingGoalGco, 2)} GCO · المجموع: {formatNum(p.raisedGco, 2)} GCO · {translateStatusAr(p.status)}
+                      </p>
+                    </div>
+                    <select
+                      value={p.status}
+                      onChange={(e) => updateProjectStatus(p.id, e.target.value)}
+                      className="min-h-[36px] px-3 rounded-full border border-[#E5E7EB] dark:border-slate-700 bg-[#F8F9FB] dark:bg-slate-900 text-xs font-bold text-[#111827] dark:text-white"
+                    >
+                      <option value="active">نشط</option>
+                      <option value="funded">ممول</option>
+                      <option value="completed">مكتمل</option>
+                      <option value="suspended">موقوف</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="gc-card p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
+              إعلانات سوق التداول المباشر والصفقات الكبيرة
+            </h2>
+            {(data?.p2pAds || []).length === 0 ? (
+              <p className="text-xs text-[#6B7280]">لا توجد إعلانات نشطة.</p>
+            ) : (
+              <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
+                {(data?.p2pAds || []).map((row: any) => {
+                  const ad = row.ad;
+                  return (
+                    <div
+                      key={ad.id}
+                      className="py-3 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div>
+                        <p className="text-sm font-bold text-[#111827] dark:text-white">
+                          @{row.username} · {ad.side === 'sell' ? 'بيع' : 'شراء'} {row.coinSymbol} ·{' '}
+                          {ad.adType === 'otc' ? 'صفقات كبيرة' : 'تداول مباشر'}
+                        </p>
+                        <p className="text-xs font-mono-num text-[#6B7280] mt-0.5">
+                          السعر: {formatNum(ad.priceUsd, 4)} · المتاح: {formatNum(ad.availableAmount, 2)} ·{' '}
+                          {ad.isActive ? 'نشط' : 'متوقف'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => p2pAdAction(ad.id, 'toggle_active')}
+                          className="min-h-[34px] px-3 rounded-full border border-[#E5E7EB] dark:border-slate-700 text-xs font-bold text-[#111827] dark:text-white"
+                        >
+                          {ad.isActive ? 'إيقاف' : 'تفعيل'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => p2pAdAction(ad.id, 'delete')}
+                          className="min-h-[34px] px-3 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold"
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Tab 7: Earn Products Management */}
+      {tab === 'earn' && (
+        <div className="space-y-5">
+          <form onSubmit={createEarnProduct} className="gc-card p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
+              إضافة خطة ادخار وعوائد جديدة
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                value={earnForm.title}
+                onChange={(e) => setEarnForm((p) => ({ ...p, title: e.target.value }))}
+                placeholder="اسم الخطة (مثال: ادخار ذهبي 60 يوم)"
+                required
+                className="gc-input text-xs sm:col-span-2"
+              />
+              <select
+                value={earnForm.type}
+                onChange={(e) => setEarnForm((p) => ({ ...p, type: e.target.value }))}
+                className="gc-input text-xs"
+              >
+                <option value="flexible">مرن (سحب بأي وقت)</option>
+                <option value="fixed">ثابت المدة</option>
+                <option value="launchpool">مجمع إطلاق</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <select
+                value={earnForm.coinId}
+                onChange={(e) => setEarnForm((p) => ({ ...p, coinId: e.target.value }))}
+                className="gc-input text-xs"
+              >
+                <option value="">عملة GCO الأساسية</option>
+                {(data?.coins || []).map((c: any) => (
+                  <option key={c.id} value={c.id}>
+                    {c.symbol}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                value={earnForm.durationDays}
+                onChange={(e) => setEarnForm((p) => ({ ...p, durationDays: e.target.value }))}
+                placeholder="المدة بالأيام"
+                className="gc-input text-xs font-mono-num"
+              />
+              <input
+                type="number"
+                step="0.1"
+                value={earnForm.aprPct}
+                onChange={(e) => setEarnForm((p) => ({ ...p, aprPct: e.target.value }))}
+                placeholder="العائد السنوي %"
+                className="gc-input text-xs font-mono-num"
+              />
+              <input
+                type="number"
+                step="0.01"
+                value={earnForm.minAmount}
+                onChange={(e) => setEarnForm((p) => ({ ...p, minAmount: e.target.value }))}
+                placeholder="الحد الأدنى"
+                className="gc-input text-xs font-mono-num"
+              />
+              <input
+                type="number"
+                step="1"
+                value={earnForm.rewardBudgetRemaining}
+                onChange={(e) =>
+                  setEarnForm((p) => ({ ...p, rewardBudgetRemaining: e.target.value }))
+                }
+                placeholder="ميزانية المكافآت"
+                className="gc-input text-xs font-mono-num"
+              />
+            </div>
+            <button type="submit" className="gc-btn-gold min-h-[42px] px-6 text-xs">
+              إنشاء خطة الادخار
+            </button>
+          </form>
+
+          <section className="gc-card p-5 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
+              خطط الادخار الحالية
+            </h3>
+            <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
+              {(data?.earnProducts || []).map((row: any) => {
+                const p = row.product;
+                return (
+                  <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-bold text-[#111827] dark:text-white">
+                        {p.title} ({row.coinSymbol})
+                      </p>
+                      <p className="text-xs font-mono-num text-[#6B7280] mt-0.5">
+                        عائد {formatNum(p.aprPct, 2)}% · المدة: {p.durationDays} يوم · الأدنى: {formatNum(p.minAmount, 2)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleEarnProduct(p.id)}
+                      className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold ${
+                        p.isActive ? 'bg-emerald-600 text-white' : 'bg-red-500/10 text-red-500'
+                      }`}
+                    >
+                      {p.isActive ? 'نشطة (إيقاف)' : 'معطلة (تفعيل)'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Tab 8: Treasuries */}
       {tab === 'treasuries' && (
         <div className="space-y-5">
           <form onSubmit={submitTreasuryTransfer} className="gc-card p-5 space-y-3">
             <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar' ? 'تحويل إداري بين الخزائن (بنفس العملة)' : 'Admin Treasury Transfer'}
+              تحويل إداري بين الخزائن (بنفس العملة)
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <select
@@ -718,7 +1260,7 @@ export const AdminDashboardView: React.FC = () => {
                 required
                 className="gc-input min-h-[42px] text-xs"
               >
-                <option value="">{lang === 'ar' ? 'من الخزينة' : 'From Treasury'}</option>
+                <option value="">من الخزينة</option>
                 {(data?.treasuries || []).map((row: any) => (
                   <option key={row.treasury.id} value={row.treasury.id}>
                     {row.treasury.treasuryCode} ({formatNum(row.treasury.availableBalance, 2)})
@@ -731,7 +1273,7 @@ export const AdminDashboardView: React.FC = () => {
                 required
                 className="gc-input min-h-[42px] text-xs"
               >
-                <option value="">{lang === 'ar' ? 'إلى الخزينة' : 'To Treasury'}</option>
+                <option value="">إلى الخزينة</option>
                 {(data?.treasuries || []).map((row: any) => (
                   <option key={row.treasury.id} value={row.treasury.id}>
                     {row.treasury.treasuryCode} ({formatNum(row.treasury.availableBalance, 2)})
@@ -743,12 +1285,12 @@ export const AdminDashboardView: React.FC = () => {
                 step="0.0001"
                 value={trTransfer.amount}
                 onChange={(e) => setTrTransfer((p) => ({ ...p, amount: e.target.value }))}
-                placeholder={lang === 'ar' ? 'المبلغ' : 'Amount'}
+                placeholder="المبلغ"
                 required
                 className="gc-input min-h-[42px] text-xs font-mono-num"
               />
               <button type="submit" className="gc-btn-gold min-h-[42px] px-4 text-xs">
-                {lang === 'ar' ? 'تنفيذ التحويل' : 'Execute Transfer'}
+                تنفيذ التحويل
               </button>
             </div>
           </form>
@@ -756,12 +1298,12 @@ export const AdminDashboardView: React.FC = () => {
           <section className="gc-card p-5 overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-[#ECEEF2] dark:border-slate-800 text-[#6B7280] dark:text-slate-400">
-                  <th className="py-2 text-start">Code</th>
-                  <th className="py-2 text-start">{lang === 'ar' ? 'الاسم' : 'Name'}</th>
-                  <th className="py-2 text-start">{lang === 'ar' ? 'النوع' : 'Type'}</th>
-                  <th className="py-2 text-end">{lang === 'ar' ? 'المتاح' : 'Available'}</th>
-                  <th className="py-2 text-end">{lang === 'ar' ? 'العائدات' : 'Revenue'}</th>
+                <tr className="border-b border-[#ECEEF2] dark:border-slate-800 text-[#6B7280]">
+                  <th className="py-2 text-start">الرمز</th>
+                  <th className="py-2 text-start">الاسم</th>
+                  <th className="py-2 text-start">النوع</th>
+                  <th className="py-2 text-end">المتاح</th>
+                  <th className="py-2 text-end">العائدات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
@@ -771,9 +1313,7 @@ export const AdminDashboardView: React.FC = () => {
                       {row.treasury.treasuryCode}
                     </td>
                     <td className="py-2.5 text-[#111827] dark:text-slate-200">{row.treasury.name}</td>
-                    <td className="py-2.5 text-[#6B7280] dark:text-slate-400">
-                      {row.treasury.treasuryType}
-                    </td>
+                    <td className="py-2.5 text-[#6B7280]">{row.treasury.treasuryType}</td>
                     <td className="py-2.5 text-end font-mono-num font-semibold text-[#111827] dark:text-white">
                       {formatNum(row.treasury.availableBalance, 4)}
                     </td>
@@ -788,14 +1328,12 @@ export const AdminDashboardView: React.FC = () => {
         </div>
       )}
 
-      {/* Tab: Ledger & Audit */}
+      {/* Tab 9: Ledger & Audit */}
       {tab === 'ledger' && (
         <div className="space-y-5">
           <section className="gc-card p-5 space-y-3">
             <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar'
-                ? 'سجل القيود المزدوجة (مع إمكانية العكس المعتمد)'
-                : 'Double-Entry Ledger Transactions'}
+              سجل القيود المزدوجة (مع إمكانية العكس المعتمد)
             </h2>
             <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
               {(data?.ledgerTransactions || []).map((tx: any) => (
@@ -807,8 +1345,8 @@ export const AdminDashboardView: React.FC = () => {
                     <p className="text-xs font-bold text-[#111827] dark:text-white">
                       {tx.description}
                     </p>
-                    <p className="text-[11px] font-mono-num text-[#6B7280] dark:text-slate-400 mt-0.5">
-                      {tx.txRef} · {tx.txType} · Fee: {formatNum(tx.feeTotalGco, 4)} GCO
+                    <p className="text-[11px] font-mono-num text-[#6B7280] mt-0.5">
+                      {tx.txRef} · {tx.txType} · الرسوم: {formatNum(tx.feeTotalGco, 4)} GCO
                     </p>
                   </div>
                   {tx.txType !== 'reversal' && (
@@ -818,7 +1356,7 @@ export const AdminDashboardView: React.FC = () => {
                       className="min-h-[34px] px-3 rounded-full border border-red-500/40 text-red-600 dark:text-red-400 text-xs font-bold flex items-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      <span>{lang === 'ar' ? 'عكس القيد' : 'Reverse'}</span>
+                      <span>عكس القيد</span>
                     </button>
                   )}
                 </div>
@@ -828,7 +1366,7 @@ export const AdminDashboardView: React.FC = () => {
 
           <section className="gc-card p-5 space-y-2">
             <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar' ? 'سجل التدقيق الإداري Audit Log' : 'Admin Audit Log'}
+              سجل التدقيق الإداري
             </h3>
             <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800 max-h-72 overflow-y-auto">
               {(data?.auditLogs || []).map((a: any) => (
@@ -836,8 +1374,8 @@ export const AdminDashboardView: React.FC = () => {
                   <span className="font-mono-num font-semibold text-[#111827] dark:text-slate-200">
                     {a.action} · {a.targetType}:{a.targetId}
                   </span>
-                  <span className="font-mono-num text-[#6B7280] dark:text-slate-400 shrink-0">
-                    {new Date(a.createdAt).toLocaleString()}
+                  <span className="font-mono-num text-[#6B7280] shrink-0">
+                    {new Date(a.createdAt).toLocaleString('ar-SA')}
                   </span>
                 </div>
               ))}
@@ -846,12 +1384,12 @@ export const AdminDashboardView: React.FC = () => {
         </div>
       )}
 
-      {/* Tab: Learn & News CMS */}
+      {/* Tab 10: Learn & News CMS */}
       {tab === 'learn' && (
         <div className="space-y-5">
           <form onSubmit={publishLearnArticle} className="gc-card p-5 space-y-3">
             <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar' ? 'نشر مقال أو خبر في مركز التعلّم' : 'Publish Learn / News Article'}
+              نشر مقال أو خبر في مركز التعلّم
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <select
@@ -861,14 +1399,14 @@ export const AdminDashboardView: React.FC = () => {
                 }
                 className="gc-input min-h-[44px] text-xs"
               >
-                <option value="news">{lang === 'ar' ? 'أخبار المنصة' : 'News'}</option>
-                <option value="tutorials">{lang === 'ar' ? 'دليل الاستخدام' : 'Tutorial'}</option>
-                <option value="faq">{lang === 'ar' ? 'الأسئلة الشائعة' : 'FAQ'}</option>
+                <option value="news">أخبار المنصة</option>
+                <option value="tutorials">دليل الاستخدام</option>
+                <option value="faq">الأسئلة الشائعة</option>
               </select>
               <input
                 value={learnForm.title}
                 onChange={(e) => setLearnForm((p) => ({ ...p, title: e.target.value }))}
-                placeholder={lang === 'ar' ? 'عنوان المقال' : 'Article Title'}
+                placeholder="عنوان المقال"
                 required
                 className="gc-input min-h-[44px] text-xs md:col-span-2"
               />
@@ -876,30 +1414,28 @@ export const AdminDashboardView: React.FC = () => {
             <input
               value={learnForm.summary}
               onChange={(e) => setLearnForm((p) => ({ ...p, summary: e.target.value }))}
-              placeholder={lang === 'ar' ? 'ملخص قصير (اختياري)' : 'Short summary (optional)'}
+              placeholder="ملخص قصير (اختياري)"
               className="gc-input min-h-[44px] text-xs"
             />
             <textarea
               value={learnForm.content}
               onChange={(e) => setLearnForm((p) => ({ ...p, content: e.target.value }))}
-              placeholder={lang === 'ar' ? 'محتوى المقال الكامل...' : 'Full article body...'}
+              placeholder="محتوى المقال الكامل..."
               required
               rows={4}
               className="gc-input py-3 text-xs"
             />
             <button type="submit" className="gc-btn-gold px-6 min-h-[44px] text-xs">
-              {lang === 'ar' ? 'نشر المقال الآن' : 'Publish Article'}
+              نشر المقال الآن
             </button>
           </form>
 
           <section className="gc-card p-5 space-y-3">
             <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {lang === 'ar' ? 'المقالات المنشورة' : 'Published Articles'}
+              المقالات المنشورة
             </h3>
             {(data?.learnArticles || []).length === 0 ? (
-              <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                {lang === 'ar' ? 'لا توجد مقالات مخصصة بعد.' : 'No custom articles yet.'}
-              </p>
+              <p className="text-xs text-[#6B7280]">لا توجد مقالات مخصصة بعد.</p>
             ) : (
               <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                 {(data?.learnArticles || []).map((art: any) => (
@@ -909,12 +1445,16 @@ export const AdminDashboardView: React.FC = () => {
                   >
                     <div className="min-w-0">
                       <span className="inline-block px-2 py-0.5 rounded-full bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300 text-[10px] font-bold mb-1">
-                        {art.category}
+                        {art.category === 'news'
+                          ? 'أخبار'
+                          : art.category === 'tutorials'
+                          ? 'شروحات'
+                          : 'أسئلة شائعة'}
                       </span>
                       <p className="text-sm font-bold text-[#111827] dark:text-white">
                         {art.title}
                       </p>
-                      <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5 line-clamp-2">
+                      <p className="text-xs text-[#6B7280] mt-0.5 line-clamp-2">
                         {art.summary || art.content}
                       </p>
                     </div>
@@ -933,55 +1473,28 @@ export const AdminDashboardView: React.FC = () => {
         </div>
       )}
 
-      {/* Tab: Settings */}
+      {/* Tab 11: Settings */}
       {tab === 'settings' && (
         <form onSubmit={saveSettings} className="gc-card p-5 space-y-4">
           <h2 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {lang === 'ar'
-              ? 'إعدادات الرسوم ونسب التوزيع التلقائي'
-              : 'Fee Rules & Split Ratios'}
+            إعدادات الرسوم ونسب التوزيع وروابط المنصة
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
-              {
-                key: 'coinCreationFeeGco',
-                label: lang === 'ar' ? 'رسوم إنشاء العملة (GCO)' : 'Coin Creation Fee (GCO)',
-              },
-              {
-                key: 'creatorAllocationPct',
-                label: lang === 'ar' ? 'نسبة تخصيص المنشئ (%)' : 'Creator Allocation (%)',
-              },
-              {
-                key: 'defaultTransferFeeGco',
-                label: lang === 'ar' ? 'رسوم التحويل (GCO)' : 'Transfer Fee (GCO)',
-              },
-              {
-                key: 'tradingFeePct',
-                label: lang === 'ar' ? 'نسبة رسوم التداول (%)' : 'Trading Fee (%)',
-              },
-              {
-                key: 'p2pFeePct',
-                label: lang === 'ar' ? 'نسبة رسوم P2P (%)' : 'P2P Fee (%)',
-              },
-              {
-                key: 'platformFeeSharePct',
-                label: lang === 'ar' ? 'حصة المنصة من الرسوم (%)' : 'Platform Fee Share (%)',
-              },
-              {
-                key: 'creatorFeeSharePct',
-                label: lang === 'ar' ? 'حصة منشئ العملة (%)' : 'Creator Fee Share (%)',
-              },
-              {
-                key: 'dailyTransferLimitGco',
-                label: lang === 'ar' ? 'الحد اليومي للتحويل (GCO)' : 'Daily Transfer Limit (GCO)',
-              },
-              {
-                key: 'telegramChannelUrl',
-                label: lang === 'ar' ? 'رابط قناة Telegram' : 'Telegram Channel URL',
-              },
+              { key: 'appName', label: 'اسم المنصة' },
+              { key: 'coinCreationFeeGco', label: 'رسوم إنشاء العملة (GCO)' },
+              { key: 'creatorAllocationPct', label: 'نسبة تخصيص المنشئ (%)' },
+              { key: 'defaultTransferFeeGco', label: 'رسوم التحويل (GCO)' },
+              { key: 'tradingFeePct', label: 'نسبة رسوم التداول (%)' },
+              { key: 'p2pFeePct', label: 'نسبة رسوم التداول المباشر (%)' },
+              { key: 'platformFeeSharePct', label: 'حصة المنصة من الرسوم (%)' },
+              { key: 'creatorFeeSharePct', label: 'حصة منشئ العملة (%)' },
+              { key: 'dailyTransferLimitGco', label: 'الحد اليومي للتحويل (GCO)' },
+              { key: 'telegramChannelUrl', label: 'رابط قناة تيليجرام' },
+              { key: 'supportUrl', label: 'رابط الدعم الفني' },
             ].map((field) => (
               <div key={field.key}>
-                <label className="block text-xs font-bold text-[#6B7280] dark:text-slate-400 mb-1.5">
+                <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
                   {field.label}
                 </label>
                 <input
@@ -995,10 +1508,90 @@ export const AdminDashboardView: React.FC = () => {
             ))}
           </div>
           <button type="submit" className="gc-btn-gold min-h-[46px] px-6 text-sm">
-            {lang === 'ar' ? 'حفظ الإعدادات وتطبيقها فوراً' : 'Save & Apply Settings'}
+            حفظ الإعدادات وتطبيقها فوراً
           </button>
         </form>
       )}
+
+      {/* Coin Edit Modal */}
+      <BottomSheet
+        open={!!editingCoin}
+        onClose={() => setEditingCoin(null)}
+        title={editingCoin ? `تعديل عملة ${editingCoin.symbol}` : 'تعديل العملة'}
+      >
+        <form onSubmit={saveCoinEdit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">اسم العملة</label>
+            <input
+              type="text"
+              required
+              value={coinEditForm.name}
+              onChange={(e) => setCoinEditForm((p) => ({ ...p, name: e.target.value }))}
+              className="gc-input"
+            />
+          </div>
+          {editingCoin && !editingCoin.isNative && (
+            <div>
+              <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
+                السعر المرجعي (GCO)
+              </label>
+              <input
+                type="number"
+                step="any"
+                required
+                value={coinEditForm.priceGco}
+                onChange={(e) => setCoinEditForm((p) => ({ ...p, priceGco: e.target.value }))}
+                className="gc-input font-mono-num"
+              />
+            </div>
+          )}
+          <div>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">رابط الشعار</label>
+            <input
+              type="url"
+              value={coinEditForm.logoUrl}
+              onChange={(e) => setCoinEditForm((p) => ({ ...p, logoUrl: e.target.value }))}
+              placeholder="https://..."
+              className="gc-input"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">الوصف</label>
+            <textarea
+              rows={2}
+              value={coinEditForm.description}
+              onChange={(e) => setCoinEditForm((p) => ({ ...p, description: e.target.value }))}
+              className="gc-input py-2.5"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              type="url"
+              value={coinEditForm.telegramUrl}
+              onChange={(e) => setCoinEditForm((p) => ({ ...p, telegramUrl: e.target.value }))}
+              placeholder="رابط تيليجرام"
+              className="gc-input text-xs"
+            />
+            <input
+              type="url"
+              value={coinEditForm.twitterUrl}
+              onChange={(e) => setCoinEditForm((p) => ({ ...p, twitterUrl: e.target.value }))}
+              placeholder="رابط منصة إكس"
+              className="gc-input text-xs"
+            />
+            <input
+              type="url"
+              value={coinEditForm.websiteUrl}
+              onChange={(e) => setCoinEditForm((p) => ({ ...p, websiteUrl: e.target.value }))}
+              placeholder="رابط الموقع"
+              className="gc-input text-xs"
+            />
+          </div>
+          <button type="submit" className="w-full min-h-[46px] gc-btn-gold text-sm">
+            حفظ التغييرات
+          </button>
+        </form>
+      </BottomSheet>
     </div>
   );
 };

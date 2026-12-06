@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Award, CheckCircle2, Copy, Gift, Share2, Sparkles, Users } from 'lucide-react';
+import { Award, Copy, Share2, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import {
   BottomSheet,
@@ -7,11 +7,11 @@ import {
   EmptyStateCard,
   formatNum,
   SubPageHeader,
+  translateStatusAr,
 } from '../ui/PagePrimitives.tsx';
 
 export const EarnView: React.FC = () => {
-  const { lang, apiFetch, pushToast, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, wsTick } = useApp();
 
   const [products, setProducts] = useState<any[]>([]);
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
@@ -41,12 +41,12 @@ export const EarnView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ productId: selectedProd.product.id, amount }),
       });
-      pushToast(isAr ? 'تم الاشتراك في الادخار' : 'Subscribed to Earn', undefined, 'success');
+      pushToast('تم الاشتراك في خطة الادخار بنجاح', undefined, 'success');
       setSelectedProd(null);
       setAmount('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ في الاشتراك', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -55,24 +55,24 @@ export const EarnView: React.FC = () => {
   const handleRedeem = async (subId: number) => {
     try {
       await apiFetch(`/api/earn/subscriptions/${subId}/redeem`, { method: 'POST' });
-      pushToast(isAr ? 'تم فك الاشتراك وتحويل العوائد' : 'Redeemed with yield', undefined, 'success');
+      pushToast('تم فك الاشتراك وتحويل العوائد لمحفظتك', undefined, 'success');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر الاسترداد', err.message, 'error');
     }
   };
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'فرص الادخار والعوائد' : 'Earn & Savings'}
-        subtitle={isAr ? 'استثمر عملاتك بعوائد سنوية شفافة' : 'Flexible & locked APY pools'}
+        title="فرص الادخار والعوائد"
+        subtitle="استثمر عملاتك بعوائد سنوية شفافة"
       />
 
       {products.length === 0 ? (
         <EmptyStateCard
           icon={<Sparkles className="w-7 h-7" />}
-          title={isAr ? 'لا توجد منتجات ادخار متاحة حالياً' : 'No Earn products available'}
+          title="لا توجد منتجات ادخار متاحة حالياً"
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -87,14 +87,14 @@ export const EarnView: React.FC = () => {
                     </p>
                     <p className="text-xs text-[#6B7280]">
                       {row.coinSymbol} ·{' '}
-                      {row.product.lockDays > 0
-                        ? isAr ? `قفل ${row.product.lockDays} يوم` : `${row.product.lockDays}d lock`
-                        : isAr ? 'سحب مرن' : 'Flexible'}
+                      {Number(row.product.durationDays) > 0
+                        ? `قفل ${row.product.durationDays} يوم`
+                        : 'سحب مرن'}
                     </p>
                   </div>
                 </div>
                 <span className="font-mono-num text-base font-extrabold text-[#10B981]">
-                  {formatNum(row.product.apyPct, 2)}% APY
+                  {formatNum(row.product.aprPct, 2)}% سنوياً
                 </span>
               </div>
 
@@ -103,7 +103,7 @@ export const EarnView: React.FC = () => {
                 onClick={() => setSelectedProd(row)}
                 className="w-full min-h-[42px] gc-btn-gold text-xs"
               >
-                {isAr ? 'اشتراك الآن' : 'Subscribe'}
+                اشتراك الآن
               </button>
             </div>
           ))}
@@ -113,16 +113,16 @@ export const EarnView: React.FC = () => {
       {subscriptions.length > 0 && (
         <div className="gc-card p-5 space-y-3">
           <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'اشتراكاتك الحالية' : 'Your Subscriptions'}
+            اشتراكاتك الحالية
           </h3>
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
             {subscriptions.map((s) => (
               <div key={s.id} className="py-3 flex items-center justify-between gap-2 text-xs">
                 <div>
                   <p className="font-bold text-[#111827] dark:text-white font-mono-num">
-                    {formatNum(s.principalAmount, 4)} · {s.status}
+                    {formatNum(s.amount, 4)} · {translateStatusAr(s.status)}
                   </p>
-                  <p className="text-[#6B7280]">{new Date(s.createdAt).toLocaleDateString()}</p>
+                  <p className="text-[#6B7280]">{new Date(s.createdAt).toLocaleDateString('ar-SA')}</p>
                 </div>
                 {s.status === 'active' && (
                   <button
@@ -130,7 +130,7 @@ export const EarnView: React.FC = () => {
                     onClick={() => handleRedeem(s.id)}
                     className="min-h-[36px] px-3.5 rounded-full bg-[#F5EFE0] text-[#9A7209] font-bold"
                   >
-                    {isAr ? 'استرداد' : 'Redeem'}
+                    استرداد
                   </button>
                 )}
               </div>
@@ -151,11 +151,11 @@ export const EarnView: React.FC = () => {
             required
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder={isAr ? `المبلغ (${selectedProd?.coinSymbol})` : 'Amount'}
+            placeholder={`المبلغ (${selectedProd?.coinSymbol || 'GCO'})`}
             className="gc-input font-mono-num"
           />
           <button type="submit" disabled={submitting} className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {submitting ? (isAr ? 'جاري التنفيذ...' : 'Processing...') : isAr ? 'تأكيد الاشتراك' : 'Confirm'}
+            {submitting ? 'جاري التنفيذ...' : 'تأكيد الاشتراك'}
           </button>
         </form>
       </BottomSheet>
@@ -164,8 +164,7 @@ export const EarnView: React.FC = () => {
 };
 
 export const RewardsView: React.FC = () => {
-  const { lang, apiFetch, pushToast, refreshUser } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, refreshUser } = useApp();
 
   const [tab, setTab] = useState<'referrals' | 'tasks'>('referrals');
   const [data, setData] = useState<any>(null);
@@ -187,14 +186,14 @@ export const RewardsView: React.FC = () => {
         body: JSON.stringify({ taskCode }),
       });
       pushToast(
-        isAr ? 'تم استلام المكافأة' : 'Reward Claimed',
-        `+${res.points} pts · +${Number(res.gcoRewarded)} GCO`,
+        'تم استلام المكافأة',
+        `+${res.points} نقطة · +${Number(res.gcoRewarded)} GCO`,
         'success'
       );
       await refreshUser();
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Notice', err.message, 'error');
+      pushToast('تنبيه', err.message, 'error');
     }
   };
 
@@ -210,32 +209,25 @@ export const RewardsView: React.FC = () => {
     {
       code: 'DAILY_CHECKIN',
       titleAr: 'تسجيل الحضور اليومي',
-      titleEn: 'Daily Check-in',
-      reward: '+10 pts · 0.1 GCO',
+      reward: '+10 نقطة · 0.1 GCO',
     },
     {
       code: 'COMMUNITY_ENGAGE',
       titleAr: 'المشاركة في المجتمع اليومية',
-      titleEn: 'Daily Community Engagement',
-      reward: '+20 pts · 0.2 GCO',
+      reward: '+20 نقطة · 0.2 GCO',
     },
     {
       code: 'WEEKLY_TRADER',
       titleAr: 'مكافأة التداول الأسبوعية',
-      titleEn: 'Weekly Trader Bonus',
-      reward: '+50 pts · 0.5 GCO',
+      reward: '+50 نقطة · 0.5 GCO',
     },
   ];
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الإحالات والمكافآت' : 'Referrals & Rewards'}
-        subtitle={
-          isAr
-            ? `نقاط الولاء: ${data?.loyaltyPoints ?? 0}`
-            : `Loyalty Points: ${data?.loyaltyPoints ?? 0}`
-        }
+        title="الإحالات والمكافآت"
+        subtitle={`نقاط الولاء: ${data?.loyaltyPoints ?? 0}`}
       />
 
       <div className="gc-pill-track grid grid-cols-2 gap-1">
@@ -244,24 +236,21 @@ export const RewardsView: React.FC = () => {
           onClick={() => setTab('referrals')}
           className={`min-h-[40px] text-xs ${tab === 'referrals' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'الإحالات' : 'Referrals'}
+          الإحالات
         </button>
         <button
           type="button"
           onClick={() => setTab('tasks')}
           className={`min-h-[40px] text-xs ${tab === 'tasks' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'المهام' : 'Tasks'}
+          المهام
         </button>
       </div>
 
       {tab === 'referrals' && (
         <div className="space-y-4">
-          {/* Pastel Referral Code Card */}
           <div className="gc-hero-pastel p-6 text-center space-y-4">
-            <p className="text-xs font-bold text-[#6B7280]">
-              {isAr ? 'كود الإحالة الخاص بك' : 'Your Referral Code'}
-            </p>
+            <p className="text-xs font-bold text-[#6B7280]">كود الإحالة الخاص بك</p>
             <p className="font-mono-num text-2xl font-extrabold text-[#9A7209] tracking-wider">
               {data?.referralCode || '...'}
             </p>
@@ -270,58 +259,54 @@ export const RewardsView: React.FC = () => {
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(data?.referralCode || '');
-                  pushToast(isAr ? 'تم نسخ كود الإحالة' : 'Code copied', undefined, 'success');
+                  pushToast('تم نسخ كود الإحالة', undefined, 'success');
                 }}
                 className="min-h-[40px] px-5 gc-btn-gold text-xs flex items-center gap-1.5"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>{isAr ? 'نسخ الكود' : 'Copy Code'}</span>
+                <span>نسخ الكود</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(`${window.location.origin}/?ref=${data?.referralCode}`);
-                  pushToast(isAr ? 'تم نسخ رابط الدعوة' : 'Invite link copied', undefined, 'success');
+                  pushToast('تم نسخ رابط الدعوة', undefined, 'success');
                 }}
                 className="min-h-[40px] px-5 rounded-full bg-white dark:bg-slate-800 border border-[#ECEEF2] dark:border-slate-700 text-xs font-bold flex items-center gap-1.5"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                <span>{isAr ? 'مشاركة' : 'Share'}</span>
+                <span>مشاركة</span>
               </button>
             </div>
           </div>
 
-          {/* 3 Counters */}
           <div className="grid grid-cols-3 gap-3">
             <div className="gc-card p-3.5 text-center">
-              <p className="text-[11px] text-[#6B7280]">{isAr ? 'مدعوون' : 'Invited'}</p>
+              <p className="text-[11px] text-[#6B7280]">مدعوون</p>
               <p className="font-mono-num text-lg font-extrabold text-[#111827] dark:text-white mt-0.5">
                 {stats.invitedCount}
               </p>
             </div>
             <div className="gc-card p-3.5 text-center">
-              <p className="text-[11px] text-[#6B7280]">{isAr ? 'قيد المراجعة' : 'Pending'}</p>
+              <p className="text-[11px] text-[#6B7280]">قيد المراجعة</p>
               <p className="font-mono-num text-lg font-extrabold text-[#9A7209] mt-0.5">
                 {stats.pendingCount}
               </p>
             </div>
             <div className="gc-card p-3.5 text-center">
-              <p className="text-[11px] text-[#6B7280]">{isAr ? 'GCO مكتسبة' : 'Earned GCO'}</p>
+              <p className="text-[11px] text-[#6B7280]">GCO مكتسبة</p>
               <p className="font-mono-num text-lg font-extrabold text-[#10B981] mt-0.5">
                 {stats.earnedGco}
               </p>
             </div>
           </div>
 
-          {/* 2 GCO Rule Card */}
           <div className="gc-card p-5 space-y-2 text-xs text-[#6B7280] dark:text-slate-300">
             <p className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {isAr ? 'المكافأة 2 GCO لكل إحالة معتمدة' : '2 GCO Reward per Approved Referral'}
+              المكافأة 2 GCO لكل إحالة معتمدة
             </p>
             <p className="leading-relaxed">
-              {isAr
-                ? 'عند انضمام صديق بدعوتك وتوثيق حسابه من قبل الإدارة، تحصل مباشرة على مكافأة قدرها 2 GCO تضاف إلى رصيد محفظتك.'
-                : 'When a referred friend registers and passes admin review, 2 GCO is credited directly to your wallet.'}
+              عند انضمام صديق بدعوتك وتوثيق حسابه من قبل الإدارة، تحصل مباشرة على مكافأة قدرها 2 GCO تضاف إلى رصيد محفظتك.
             </p>
           </div>
         </div>
@@ -337,7 +322,7 @@ export const RewardsView: React.FC = () => {
                 </div>
                 <div>
                   <p className="text-sm font-extrabold text-[#111827] dark:text-white">
-                    {isAr ? task.titleAr : task.titleEn}
+                    {task.titleAr}
                   </p>
                   <p className="font-mono-num text-xs font-bold text-[#10B981] mt-0.5">
                     {task.reward}
@@ -349,7 +334,7 @@ export const RewardsView: React.FC = () => {
                 onClick={() => claimTask(task.code)}
                 className="min-h-[38px] px-4 gc-btn-gold text-xs"
               >
-                {isAr ? 'استلام' : 'Claim'}
+                استلام
               </button>
             </div>
           ))}

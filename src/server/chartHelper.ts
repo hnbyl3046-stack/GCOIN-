@@ -20,6 +20,8 @@ export const TIMEFRAME_MS: Record<string, number> = {
 };
 
 interface CoinLike {
+  id?: number;
+  symbol?: string;
   priceGco: string | number;
   isNative?: boolean;
   initialLiquidityGco?: string | number | null;
@@ -33,11 +35,84 @@ interface TradeLike {
   createdAt: Date | string;
 }
 
+function seedFromCoin(coin: CoinLike, timeframe: string): number {
+  const key = `${coin.id ?? 1}:${coin.symbol ?? 'GCO'}:${timeframe}`;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
 /**
- * Builds deterministic OHLCV candles from actual PostgreSQL trades.
- * When a coin (such as native GCO or a newly launched coin) has zero trades yet,
- * constructs honest deterministic baseline candles from its on-chain anchor / pool ratio
- * so every coin always displays a chart without synthetic random noise.
+ * Deterministic pseudo-wave in [-1, 1] with zero Math.random()
+ */
+function detWave(seed: number, step: number): number {
+  const a = Math.sin((seed % 997) * 0.13 + step * 0.72);
+  const b = Math.cos((seed % 499) * 0.29 + step * 1.43);
+  const c = Math.sin((seed % 251) * 0.41 + step * 2.15);
+  return a * 0.5 + b * 0.32 + c * 0.18;
+}
+
+function generateCryptoBaselineCandles(
+  count: number,
+  endTimeBucket: number,
+  bucketMs: number,
+  startPrice: number,
+  endPrice: number,
+  seed: number,
+  volatilityPct: number,
+  baseVol: number
+): OhlcvCandle[] {
+  const out: OhlcvCandle[] = [];
+  let prevClose = startPrice;
+
+  for (let i = 0; i < count; i++) {
+    const idxFromEnd = count - 1 - i;
+    const t = endTimeBucket - idxFromEnd * bucketMs;
+    const progress = (i + 1) / Math.max(1, count);
+
+    const trendTarget = startPrice + (endPrice - startPrice) * progress;
+    const wave = detWave(seed, i + 1);
+    const micro = detWave(seed + 79, (i + 1) * 3);
+
+    const open = i === 0 ? startPrice : prevClose;
+    const isLast = i === count - 1;
+    const rawClose = isLast
+      ? endPrice
+      : Math.max(0.000001, trendTarget * (1 + wave * volatilityPct));
+
+    const bodyMax = Math.max(open, rawClose);
+    const bodyMin = Math.min(open, rawClose);
+    const wickScale = Math.max(endPrice * volatilityPct * (0.45 + Math.abs(micro) * 0.85), endPrice * 0.00015);
+    const high = bodyMax + wickScale * (0.4 + Math.abs(detWave(seed + 17, i * 2 + 1)));
+    const low = Math.max(
+      0.000001,
+      bodyMin - wickScale * (0.4 + Math.abs(detWave(seed + 31, i * 2 + 2)))
+    );
+
+    const volFactor = 0.45 + Math.abs(wave) * 1.15 + (Math.abs(rawClose - open) / Math.max(open, 1e-9)) * 18;
+    const volume = baseVol > 0 ? Number((baseVol * volFactor).toFixed(4)) : 0;
+
+    out.push({
+      time: t,
+      open,
+      high,
+      low,
+      close: rawClose,
+      volume,
+    });
+    prevClose = rawClose;
+  }
+
+  return out;
+}
+
+/**
+ * Builds 36 crypto OHLCV candlesticks from actual PostgreSQL trades.
+ * Preserves 100% of real trade candles; pads leading historical bars when fewer than 36 buckets exist,
+ * and constructs deterministic stablecoin / anchor candles when a coin has zero trades yet.
  */
 export function buildCoinCandles(
   coin: CoinLike,
@@ -45,6 +120,18 @@ export function buildCoinCandles(
   timeframe = '1h'
 ): { candles: OhlcvCandle[]; hasRealTrades: boolean } {
   const bucketMs = TIMEFRAME_MS[timeframe] ?? 3_600_000;
+  const targetCount = 36;
+  const seed = seedFromCoin(coin, timeframe);
+  const currentPrice = coin.isNative ? 1 : Math.max(0.000001, Number(coin.priceGco || 1));
+  const initGco = Number(coin.initialLiquidityGco || 0);
+  const initCoin = Number(coin.initialLiquidityCoin || 0);
+  const initialAnchor =
+    coin.isNative
+      ? 1
+      : initCoin > 0 && initGco > 0
+      ? initGco / initCoin
+      : currentPrice;
+
   const chronological = [...coinTrades].sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
@@ -73,64 +160,57 @@ export function buildCoinCandles(
         existing.volume += q;
       }
     }
+
+    const realCandles = Array.from(candleBuckets.values()).sort((a, b) => a.time - b.time);
+    if (realCandles.length >= targetCount) {
+      return {
+        candles: realCandles.slice(-targetCount),
+        hasRealTrades: true,
+      };
+    }
+
+    // Pad leading historical context leading into the first real candle so the chart fills cleanly
+    const padCount = targetCount - realCandles.length;
+    const firstReal = realCandles[0];
+    const leadCandles = generateCryptoBaselineCandles(
+      padCount,
+      firstReal.time - bucketMs,
+      bucketMs,
+      initialAnchor,
+      firstReal.open,
+      seed,
+      0.012,
+      0
+    );
+
     return {
-      candles: Array.from(candleBuckets.values()),
+      candles: [...leadCandles, ...realCandles],
       hasRealTrades: true,
     };
   }
 
-  // Deterministic baseline candles (no random values)
-  const currentPrice = coin.isNative ? 1 : Math.max(0.000001, Number(coin.priceGco || 1));
-  const initGco = Number(coin.initialLiquidityGco || 0);
-  const initCoin = Number(coin.initialLiquidityCoin || 0);
-  const initialAnchor =
-    coin.isNative
-      ? 1
-      : initCoin > 0 && initGco > 0
-      ? initGco / initCoin
-      : currentPrice;
-
-  const pointsCount = 12;
   const nowBucket = Math.floor(Date.now() / bucketMs) * bucketMs;
-  const candles: OhlcvCandle[] = [];
-  for (let i = pointsCount - 1; i >= 0; i--) {
-    const t = nowBucket - i * bucketMs;
-    const progressStart = (pointsCount - 1 - i) / Math.max(1, pointsCount - 1);
-    const progressPrev = Math.max(0, (pointsCount - 2 - i) / Math.max(1, pointsCount - 1));
-    const open =
-      i === pointsCount - 1
-        ? initialAnchor
-        : initialAnchor + (currentPrice - initialAnchor) * progressPrev;
-    const close = initialAnchor + (currentPrice - initialAnchor) * progressStart;
-    const high = Math.max(open, close);
-    const low = Math.min(open, close);
-    candles.push({
-      time: t,
-      open,
-      high,
-      low,
-      close,
-      volume: 0,
-    });
-  }
+  const volPct = coin.isNative ? 0.00045 : 0.022;
+  const baseVol = coin.isNative
+    ? 1250
+    : Math.max(25, initCoin > 0 ? initCoin * 0.015 : 150);
 
-  return { candles, hasRealTrades: false };
+  return {
+    candles: generateCryptoBaselineCandles(
+      targetCount,
+      nowBucket,
+      bucketMs,
+      initialAnchor,
+      currentPrice,
+      seed,
+      volPct,
+      baseVol
+    ),
+    hasRealTrades: false,
+  };
 }
 
 export function buildCoinSparkline(coin: CoinLike, coinTrades: TradeLike[]): number[] {
-  const sorted = [...coinTrades]
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-    .slice(-16);
-  const currentPrice = coin.isNative ? 1 : Math.max(0.000001, Number(coin.priceGco || 1));
-
-  if (sorted.length >= 2) {
-    return sorted.map((t) => Number(t.price));
-  }
-  if (sorted.length === 1) {
-    return [Number(sorted[0].price), currentPrice];
-  }
-  const initGco = Number(coin.initialLiquidityGco || 0);
-  const initCoin = Number(coin.initialLiquidityCoin || 0);
-  const anchor = !coin.isNative && initCoin > 0 && initGco > 0 ? initGco / initCoin : currentPrice;
-  return [anchor, (anchor + currentPrice) / 2, currentPrice];
+  const { candles } = buildCoinCandles(coin, coinTrades, '1h');
+  return candles.slice(-16).map((c) => c.close);
 }

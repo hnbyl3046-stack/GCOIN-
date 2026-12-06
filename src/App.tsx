@@ -20,6 +20,7 @@ import { WalletView } from './components/WalletView.tsx';
 import { LiquidityView } from './components/LiquidityView.tsx';
 import { MoreHubView } from './components/MoreHubView.tsx';
 import { OfflineIndicator } from './components/PWAInstallButton.tsx';
+import { InstallerScreen, type InstallStatus } from './components/InstallerScreen.tsx';
 import { NATIVE_GCO_LOGO } from './components/ui/PagePrimitives.tsx';
 import {
   CoinCreateView,
@@ -79,10 +80,44 @@ const ShellContent: React.FC = () => {
     navigateMore,
     toasts,
     dismissToast,
+    setTokenAndUser,
     logout,
   } = useApp();
 
+  const [installStatus, setInstallStatus] = React.useState<InstallStatus | null>(null);
+
+  React.useEffect(() => {
+    if (token && user) return;
+    let cancelled = false;
+    fetch('/api/installer/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setInstallStatus(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token, user]);
+
   if (!token || !user) {
+    if (installStatus?.needsInstall) {
+      return (
+        <>
+          <OfflineIndicator />
+          <InstallerScreen
+            status={installStatus}
+            onCompleted={(auth) => {
+              setInstallStatus({ ...installStatus, needsInstall: false, hasAdmin: true, dbConnected: true, schemaReady: true });
+              if (auth?.token && auth?.user) {
+                setTokenAndUser(auth.token, auth.user);
+              }
+            }}
+          />
+        </>
+      );
+    }
+
     return (
       <>
         <OfflineIndicator />
@@ -169,7 +204,11 @@ const ShellContent: React.FC = () => {
       case 'notifications':
         return <NotificationsView />;
       case 'admin':
-        return <AdminDashboardView />;
+        return ['admin', 'super_admin'].includes(user.role) ? (
+          <AdminDashboardView />
+        ) : (
+          <MoreHubView />
+        );
       case 'hub':
       default:
         return <MoreHubView />;
@@ -232,15 +271,15 @@ const ShellContent: React.FC = () => {
           >
             <img
               src={NATIVE_GCO_LOGO}
-              alt="Gcoin Wallet"
+              alt="محفظة جي كوين"
               className="w-9 h-9 rounded-full object-cover border border-amber-400/50"
             />
             <div>
               <p className="text-sm font-extrabold leading-none text-[#111827] dark:text-white">
-                Gcoin Wallet
+                محفظة جي كوين
               </p>
               <p className="text-[11px] font-mono-num text-[#9A7209] dark:text-amber-400 mt-1">
-                1 GCO = 1.00 USD
+                1 GCO = 1 دولار ثابت
               </p>
             </div>
           </button>
@@ -284,7 +323,7 @@ const ShellContent: React.FC = () => {
 
       {/* Fixed Mobile Bottom Navigation (4 Tabs, Top Gold Line Indicator) */}
       <nav
-        aria-label="Bottom Navigation"
+        aria-label="التنقل السفلي"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t border-[#ECEEF2] dark:border-slate-800 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-xl px-2 flex items-center justify-around no-print pb-safe"
       >
         {navItems.map((item) => {

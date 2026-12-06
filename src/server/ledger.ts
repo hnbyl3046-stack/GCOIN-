@@ -349,8 +349,8 @@ export async function buildFeeSplitPostings(
       userId: null,
       targetRole: 'admin',
       category: 'platform_earnings',
-      title: `Platform Fee Received (${subjectCoin?.symbol ?? 'GCO'})`,
-      body: `Platform treasury ${platformTreasury.name} received ${formatUnits(platformShareGco)} GCO from ${sourceLabel}.`,
+      title: `تم استلام رسوم المنصة (${subjectCoin?.symbol ?? 'GCO'})`,
+      body: `استلمت خزينة المنصة (${platformTreasury.name}) مبلغ ${formatUnits(platformShareGco)} GCO.`,
       metadata: {
         coinSymbol: subjectCoin?.symbol ?? 'GCO',
         amountGco: formatUnits(platformShareGco),
@@ -374,8 +374,8 @@ export async function buildFeeSplitPostings(
       userId: creatorTreasury.ownerUserId,
       targetRole: 'user',
       category: 'creator_earnings',
-      title: `Creator Earnings Received (${subjectCoin?.symbol ?? ''})`,
-      body: `Your ${creatorTreasury.name} treasury received ${formatUnits(creatorShareGco)} GCO (${sourceLabel}). New balance: ${formatUnits(newBalance)} GCO.`,
+      title: `تم استلام أرباح المنشئ (${subjectCoin?.symbol ?? ''})`,
+      body: `استلمت خزينة ${creatorTreasury.name} مبلغ ${formatUnits(creatorShareGco)} GCO. الرصيد الجديد: ${formatUnits(newBalance)} GCO.`,
       metadata: {
         coinSymbol: subjectCoin?.symbol ?? '',
         amountGco: formatUnits(creatorShareGco),

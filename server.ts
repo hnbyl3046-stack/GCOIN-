@@ -4,7 +4,7 @@ import path from 'path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { eq } from 'drizzle-orm';
-import { db } from './src/db/index.ts';
+import { db, getDatabaseConfigStatus } from './src/db/index.ts';
 import { users } from './src/db/schema.ts';
 import { ensureSystemInitialized } from './src/server/bootstrap.ts';
 import { getPlatformSettingsRow } from './src/server/ledger.ts';
@@ -14,6 +14,7 @@ import { financeRouter } from './src/server/routes/financeRoutes.ts';
 import { marketRouter } from './src/server/routes/marketRoutes.ts';
 import { ecosystemRouter } from './src/server/routes/ecosystemRoutes.ts';
 import { adminRouter } from './src/server/routes/adminRoutes.ts';
+import { installerRouter } from './src/server/routes/installerRoutes.ts';
 import { processDueScheduledTransfers } from './src/server/services/ecosystemService.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -41,6 +42,9 @@ async function startServer() {
     res.json({ status: 'ok', service: 'gcoin-wallet', ts: Date.now() });
   });
 
+  // Web Installer routes (auto-locks after super_admin & schema are ready)
+  app.use('/api/installer', installerRouter);
+
   app.get('/api/public/info', async (_req, res) => {
     try {
       await ensureSystemInitialized();
@@ -59,7 +63,7 @@ async function startServer() {
       });
     } catch (err) {
       console.error('Public info error:', err);
-      res.status(503).json({ error: 'System initializing' });
+      res.status(503).json({ error: 'System initializing', needsInstall: true });
     }
   });
 
@@ -70,8 +74,14 @@ async function startServer() {
   app.use('/api', ecosystemRouter);
   app.use('/api/admin', adminRouter);
 
+  // Unknown API endpoints return JSON 404 instead of SPA index.html
+  app.use('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'المسار غير موجود' });
+  });
+
   // Background Scheduled Transfers Worker (runs every 60s when running)
   const workerTimer = setInterval(() => {
+    if (!getDatabaseConfigStatus().configured) return;
     processDueScheduledTransfers().catch((err) => {
       console.error('Scheduled transfer worker error:', err);
     });
@@ -109,6 +119,13 @@ async function startServer() {
       res.status(500).json({ error: 'Internal server error' });
     }
   );
+
+  // Auto-create database tables & seed baseline GCO ecosystem when DB env is configured
+  if (getDatabaseConfigStatus().configured) {
+    ensureSystemInitialized().catch((err) => {
+      console.warn('Initial DB bootstrap deferred (use installer if DB is not ready):', err?.message || err);
+    });
+  }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Gcoin Wallet server running on http://0.0.0.0:${PORT}`);

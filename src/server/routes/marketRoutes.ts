@@ -16,6 +16,7 @@ import {
   users,
 } from '../../db/schema.ts';
 import { AuthedRequest, requireAuth } from '../auth.ts';
+import { buildCoinCandles, buildCoinSparkline } from '../chartHelper.ts';
 import { formatUnits, parseUnits } from '../math.ts';
 import { emitToUser } from '../realtime.ts';
 import {
@@ -37,27 +38,14 @@ import {
 export const marketRouter = Router();
 marketRouter.use(requireAuth);
 
-const TIMEFRAME_MS: Record<string, number> = {
-  '1m': 60_000,
-  '5m': 300_000,
-  '15m': 900_000,
-  '1h': 3_600_000,
-  '4h': 14_400_000,
-  '1d': 86_400_000,
-  '1w': 604_800_000,
-  '1M': 2_592_000_000,
-  '1y': 31_536_000_000,
-};
-
-// Exchange Pro Order Book, Trades, User Orders & Real OHLCV Candles
+// Exchange Pro Order Book, Trades, User Orders & Real/Deterministic OHLCV Candles
 marketRouter.get('/exchange/:coinId', async (req: AuthedRequest, res) => {
   try {
     const coinId = Number(req.params.coinId);
     const timeframe = String(req.query.timeframe || '1h');
-    const bucketMs = TIMEFRAME_MS[timeframe] ?? 3_600_000;
 
     const [coin] = await db.select().from(coins).where(eq(coins.id, coinId));
-    if (!coin) return res.status(404).json({ error: 'Coin not found' });
+    if (!coin) return res.status(404).json({ error: 'العملة غير موجودة' });
 
     const openOrders = await db
       .select()
@@ -111,35 +99,7 @@ marketRouter.get('/exchange/:coinId', async (req: AuthedRequest, res) => {
       .orderBy(desc(exchangeOrders.createdAt))
       .limit(30);
 
-    // Build genuine OHLCV candles from actual database trades
-    const chronological = [...recentTrades].reverse();
-    const candleBuckets = new Map<
-      number,
-      { time: number; open: number; high: number; low: number; close: number; volume: number }
-    >();
-
-    for (const tr of chronological) {
-      const ts = new Date(tr.createdAt).getTime();
-      const bucket = Math.floor(ts / bucketMs) * bucketMs;
-      const p = Number(tr.price);
-      const q = Number(tr.quantity);
-      const existing = candleBuckets.get(bucket);
-      if (!existing) {
-        candleBuckets.set(bucket, {
-          time: bucket,
-          open: p,
-          high: p,
-          low: p,
-          close: p,
-          volume: q,
-        });
-      } else {
-        existing.high = Math.max(existing.high, p);
-        existing.low = Math.min(existing.low, p);
-        existing.close = p;
-        existing.volume += q;
-      }
-    }
+    const { candles, hasRealTrades } = buildCoinCandles(coin, recentTrades, timeframe);
 
     res.json({
       coin,
@@ -147,11 +107,11 @@ marketRouter.get('/exchange/:coinId', async (req: AuthedRequest, res) => {
       asks,
       recentTrades: recentTrades.slice(0, 30),
       userOrders,
-      candles: Array.from(candleBuckets.values()),
-      hasRealTrades: recentTrades.length > 0,
+      candles,
+      hasRealTrades,
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message || 'Failed to load market data' });
+    res.status(500).json({ error: err.message || 'تعذر تحميل بيانات السوق' });
   }
 });
 
@@ -169,7 +129,7 @@ marketRouter.post('/exchange/orders', async (req: AuthedRequest, res) => {
     });
     res.status(201).json(result);
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Order placement failed' });
+    res.status(400).json({ error: err.message || 'فشل إرسال أمر التداول' });
   }
 });
 
@@ -178,7 +138,7 @@ marketRouter.delete('/exchange/orders/:id', async (req: AuthedRequest, res) => {
     const cancelled = await cancelExchangeOrder(req.authUser!.id, Number(req.params.id));
     res.json({ order: cancelled });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Order cancellation failed' });
+    res.status(400).json({ error: err.message || 'فشل إلغاء الأمر' });
   }
 });
 
@@ -195,7 +155,7 @@ marketRouter.patch('/exchange/orders/:id', async (req: AuthedRequest, res) => {
     });
     res.json(replaced);
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Order modification failed' });
+    res.status(400).json({ error: err.message || 'فشل تعديل الأمر' });
   }
 });
 
@@ -210,7 +170,7 @@ marketRouter.post('/convert', async (req: AuthedRequest, res) => {
     });
     res.json(result);
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Convert failed' });
+    res.status(400).json({ error: err.message || 'فشل التحويل الفوري' });
   }
 });
 
@@ -222,6 +182,8 @@ marketRouter.get('/liquidity', async (req: AuthedRequest, res) => {
       coinSymbol: coins.symbol,
       coinName: coins.name,
       priceGco: coins.priceGco,
+      coinIsVerified: coins.isVerified,
+      coinIsNative: coins.isNative,
     })
     .from(liquidityPools)
     .innerJoin(coins, eq(liquidityPools.coinId, coins.id));
@@ -244,7 +206,7 @@ marketRouter.post('/liquidity/add', async (req: AuthedRequest, res) => {
     });
     res.json(result);
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Add liquidity failed' });
+    res.status(400).json({ error: err.message || 'فشلت إضافة السيولة' });
   }
 });
 
@@ -257,7 +219,7 @@ marketRouter.post('/liquidity/remove', async (req: AuthedRequest, res) => {
     });
     res.json(result);
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Remove liquidity failed' });
+    res.status(400).json({ error: err.message || 'فشل سحب السيولة' });
   }
 });
 
@@ -268,6 +230,8 @@ marketRouter.get('/ico', async (req: AuthedRequest, res) => {
       campaign: icoCampaigns,
       coinSymbol: coins.symbol,
       coinName: coins.name,
+      coinIsVerified: coins.isVerified,
+      coinIsNative: coins.isNative,
     })
     .from(icoCampaigns)
     .innerJoin(coins, eq(icoCampaigns.coinId, coins.id))
@@ -291,7 +255,7 @@ marketRouter.post('/ico/subscribe', async (req: AuthedRequest, res) => {
     });
     res.status(201).json({ contribution });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'ICO subscription failed' });
+    res.status(400).json({ error: err.message || 'فشل الاشتراك في الاكتتاب' });
   }
 });
 
@@ -302,10 +266,10 @@ marketRouter.post('/ico/:id/finalize', async (req: AuthedRequest, res) => {
       .select()
       .from(icoCampaigns)
       .where(eq(icoCampaigns.id, campaignId));
-    if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
+    if (!campaign) return res.status(404).json({ error: 'الحملة غير موجودة' });
     const isAdmin = ['admin', 'super_admin'].includes(req.authUser!.role);
     if (!isAdmin && campaign.creatorUserId !== req.authUser!.id) {
-      return res.status(403).json({ error: 'Only campaign creator or admin can finalize' });
+      return res.status(403).json({ error: 'يمكن فقط لمنشئ الحملة أو المسؤول إنهاؤها' });
     }
     const result = await finalizeIcoCampaign({
       actorUserId: req.authUser!.id,
@@ -314,7 +278,7 @@ marketRouter.post('/ico/:id/finalize', async (req: AuthedRequest, res) => {
     });
     res.json(result);
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'ICO finalization failed' });
+    res.status(400).json({ error: err.message || 'فشل إنهاء الحملة' });
   }
 });
 
@@ -327,6 +291,8 @@ marketRouter.get('/p2p/ads', async (_req, res) => {
       displayName: users.displayName,
       isVerified: users.isVerified,
       coinSymbol: coins.symbol,
+      coinIsVerified: coins.isVerified,
+      coinIsNative: coins.isNative,
     })
     .from(p2pAds)
     .innerJoin(users, eq(p2pAds.userId, users.id))
@@ -355,14 +321,14 @@ marketRouter.post('/p2p/ads', async (req: AuthedRequest, res) => {
         paymentMethodsJson: JSON.stringify(
           Array.isArray(paymentMethods) && paymentMethods.length > 0
             ? paymentMethods
-            : ['Bank Transfer']
+            : ['تحويل بنكي']
         ),
         terms: String(terms || ''),
       })
       .returning();
     res.status(201).json({ ad: created });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Failed to create P2P ad' });
+    res.status(400).json({ error: err.message || 'تعذر نشر الإعلان' });
   }
 });
 
@@ -386,11 +352,11 @@ marketRouter.post('/p2p/trades', async (req: AuthedRequest, res) => {
       takerUserId: req.authUser!.id,
       adId: Number(req.body?.adId),
       amount: req.body?.amount,
-      paymentMethod: String(req.body?.paymentMethod || 'Bank Transfer'),
+      paymentMethod: String(req.body?.paymentMethod || 'تحويل بنكي'),
     });
     res.status(201).json({ trade });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Failed to initiate P2P trade' });
+    res.status(400).json({ error: err.message || 'تعذر بدء الصفقة' });
   }
 });
 
@@ -398,13 +364,13 @@ marketRouter.post('/p2p/trades/:id/mark-paid', async (req: AuthedRequest, res) =
   const tradeId = Number(req.params.id);
   const [trade] = await db.select().from(p2pTrades).where(eq(p2pTrades.id, tradeId));
   if (!trade || trade.buyerId !== req.authUser!.id) {
-    return res.status(403).json({ error: 'Only the buyer can mark payment sent' });
+    return res.status(403).json({ error: 'فقط المشتري يمكنه تأكيد الدفع' });
   }
   const [updated] = await db
     .update(p2pTrades)
     .set({
       status: 'paid',
-      proofNote: String(req.body?.proofNote || 'Payment remitted'),
+      proofNote: String(req.body?.proofNote || 'تم إرسال الدفع'),
       updatedAt: new Date(),
     })
     .where(eq(p2pTrades.id, tradeId))
@@ -413,7 +379,7 @@ marketRouter.post('/p2p/trades/:id/mark-paid', async (req: AuthedRequest, res) =
   await db.insert(p2pMessages).values({
     p2pTradeId: tradeId,
     senderId: req.authUser!.id,
-    message: `Buyer marked trade as PAID. Proof: ${updated.proofNote}`,
+    message: `قام المشتري بتأكيد الدفع. الإثبات: ${updated.proofNote}`,
     isSystem: true,
   });
 
@@ -429,7 +395,7 @@ marketRouter.post('/p2p/trades/:id/release', async (req: AuthedRequest, res) => 
     });
     res.json({ trade: updated });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Escrow release failed' });
+    res.status(400).json({ error: err.message || 'فشل تحرير الضمان المالي' });
   }
 });
 
@@ -441,7 +407,7 @@ marketRouter.post('/p2p/trades/:id/cancel', async (req: AuthedRequest, res) => {
     });
     res.json({ trade: updated });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Cancel failed' });
+    res.status(400).json({ error: err.message || 'فشل إلغاء الصفقة' });
   }
 });
 
@@ -449,13 +415,13 @@ marketRouter.post('/p2p/trades/:id/dispute', async (req: AuthedRequest, res) => 
   const tradeId = Number(req.params.id);
   const [trade] = await db.select().from(p2pTrades).where(eq(p2pTrades.id, tradeId));
   if (!trade || (trade.buyerId !== req.authUser!.id && trade.sellerId !== req.authUser!.id)) {
-    return res.status(403).json({ error: 'Forbidden' });
+    return res.status(403).json({ error: 'غير مصرح' });
   }
   const [updated] = await db
     .update(p2pTrades)
     .set({
       status: 'disputed',
-      disputeReason: String(req.body?.reason || 'Payment or release dispute'),
+      disputeReason: String(req.body?.reason || 'نزاع على الدفع أو التحرير'),
       updatedAt: new Date(),
     })
     .where(eq(p2pTrades.id, tradeId))
@@ -476,9 +442,9 @@ marketRouter.post('/p2p/trades/:id/rate', async (req: AuthedRequest, res) => {
 marketRouter.get('/p2p/trades/:id/messages', async (req: AuthedRequest, res) => {
   const tradeId = Number(req.params.id);
   const [trade] = await db.select().from(p2pTrades).where(eq(p2pTrades.id, tradeId));
-  const isAdmin = ['admin', 'super_admin', 'support'].includes(req.authUser!.role);
+  const isAdmin = ['admin', 'super_admin'].includes(req.authUser!.role);
   if (!trade || (!isAdmin && trade.buyerId !== req.authUser!.id && trade.sellerId !== req.authUser!.id)) {
-    return res.status(403).json({ error: 'Forbidden' });
+    return res.status(403).json({ error: 'غير مصرح' });
   }
   const msgs = await db
     .select({
@@ -496,7 +462,7 @@ marketRouter.post('/p2p/trades/:id/messages', async (req: AuthedRequest, res) =>
   const tradeId = Number(req.params.id);
   const [trade] = await db.select().from(p2pTrades).where(eq(p2pTrades.id, tradeId));
   if (!trade || (trade.buyerId !== req.authUser!.id && trade.sellerId !== req.authUser!.id)) {
-    return res.status(403).json({ error: 'Forbidden' });
+    return res.status(403).json({ error: 'غير مصرح' });
   }
   const [created] = await db
     .insert(p2pMessages)
@@ -521,7 +487,7 @@ marketRouter.post('/otc/offers/:id/accept', async (req: AuthedRequest, res) => {
     });
     res.status(201).json({ trade });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'OTC settlement failed' });
+    res.status(400).json({ error: err.message || 'فشلت تسوية الصفقة الفورية' });
   }
 });
 
@@ -540,9 +506,8 @@ marketRouter.get('/market/watch', async (req: AuthedRequest, res) => {
 
   const items = allCoins
     .map((coin) => {
-      const coinTrades24 = recentTrades.filter(
-        (t) => t.baseCoinId === coin.id && new Date(t.createdAt) >= since24h
-      );
+      const coinTradesAll = recentTrades.filter((t) => t.baseCoinId === coin.id);
+      const coinTrades24 = coinTradesAll.filter((t) => new Date(t.createdAt) >= since24h);
       const currentPrice = Number(coin.priceGco);
       let volume24h = 0;
       let high24h = currentPrice;
@@ -571,6 +536,7 @@ marketRouter.get('/market/watch', async (req: AuthedRequest, res) => {
         change24hPct: Number(changePct.toFixed(2)),
         liquidityGco: pool ? pool.reserveGco : '0.00000000',
         isWatched: watchSet.has(coin.id),
+        sparkline: buildCoinSparkline(coin, coinTradesAll),
       };
     })
     .sort((a, b) => {

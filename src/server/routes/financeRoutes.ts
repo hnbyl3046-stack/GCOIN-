@@ -29,6 +29,7 @@ import {
   recordAndDispatchNotifications,
 } from '../ledger.ts';
 import { formatUnits, mulUnits, parseUnits } from '../math.ts';
+import { buildCoinCandles, buildCoinSparkline } from '../chartHelper.ts';
 import { emitToUser } from '../realtime.ts';
 import { createCoinWithEcosystem } from '../services/coinService.ts';
 import {
@@ -52,6 +53,24 @@ financeRouter.get('/overview', async (req: AuthedRequest, res) => {
       if (!a.isNative && b.isNative) return 1;
       return Number(b.priceGco) - Number(a.priceGco);
     });
+
+    const recentMarketTrades = await db
+      .select()
+      .from(trades)
+      .orderBy(desc(trades.createdAt))
+      .limit(400);
+
+    const tradesByCoin = new Map<number, typeof recentMarketTrades>();
+    for (const tr of recentMarketTrades) {
+      const list = tradesByCoin.get(tr.baseCoinId) || [];
+      list.push(tr);
+      tradesByCoin.set(tr.baseCoinId, list);
+    }
+
+    const coinsWithSpark = sortedCoins.map((c) => ({
+      ...c,
+      sparkline: buildCoinSparkline(c, tradesByCoin.get(c.id) || []),
+    }));
 
     const userWallets = await db
       .select({
@@ -81,6 +100,7 @@ financeRouter.get('/overview', async (req: AuthedRequest, res) => {
           name: coin.name,
           logoUrl: coin.logoUrl,
           isNative: coin.isNative,
+          isVerified: coin.isVerified,
           priceGco: formatUnits(price),
           available: formatUnits(avail),
           reserved: formatUnits(reserved),
@@ -89,6 +109,7 @@ financeRouter.get('/overview', async (req: AuthedRequest, res) => {
           usdValue: formatUnits(usdValue),
           costBasisGco: formatUnits(costBasis),
           pnlGco: formatUnits(pnlGco),
+          sparkline: buildCoinSparkline(coin, tradesByCoin.get(coin.id) || []),
         };
       })
       .sort((a, b) => {
@@ -129,16 +150,16 @@ financeRouter.get('/overview', async (req: AuthedRequest, res) => {
       settings,
       totalPortfolioUsd: formatUnits(totalPortfolioUsd),
       wallets: formattedWallets,
-      coins: sortedCoins,
-      featuredCoins: sortedCoins.filter((c) => c.isNative || c.isFeatured).slice(0, 6),
-      topValueCoins: sortedCoins.slice(0, 6),
+      coins: coinsWithSpark,
+      featuredCoins: coinsWithSpark.filter((c) => c.isNative || c.isVerified || c.isFeatured).slice(0, 6),
+      topValueCoins: coinsWithSpark.slice(0, 6),
       recentTransactions: userTx,
       unreadNotificationsCount: unreadCountRows.length,
       watchlistCoinIds: watchRows.map((w) => w.coinId),
     });
   } catch (err: any) {
     console.error('Overview error:', err);
-    res.status(500).json({ error: 'Failed to load financial overview' });
+    res.status(500).json({ error: 'فشل تحميل الملخص المالي' });
   }
 });
 
@@ -151,8 +172,25 @@ financeRouter.get('/coins', async (_req, res) => {
     .from(coins)
     .leftJoin(users, eq(coins.creatorUserId, users.id));
 
+  const recentMarketTrades = await db
+    .select()
+    .from(trades)
+    .orderBy(desc(trades.createdAt))
+    .limit(400);
+
+  const tradesByCoin = new Map<number, typeof recentMarketTrades>();
+  for (const tr of recentMarketTrades) {
+    const list = tradesByCoin.get(tr.baseCoinId) || [];
+    list.push(tr);
+    tradesByCoin.set(tr.baseCoinId, list);
+  }
+
   const sorted = rows
-    .map((r) => ({ ...r.coin, creatorUsername: r.creatorUsername || 'System' }))
+    .map((r) => ({
+      ...r.coin,
+      creatorUsername: r.creatorUsername || 'النظام',
+      sparkline: buildCoinSparkline(r.coin, tradesByCoin.get(r.coin.id) || []),
+    }))
     .sort((a, b) => {
       if (a.isNative && !b.isNative) return -1;
       if (!a.isNative && b.isNative) return 1;
@@ -164,6 +202,7 @@ financeRouter.get('/coins', async (_req, res) => {
 
 financeRouter.get('/coins/:symbol', async (req, res) => {
   const symbol = String(req.params.symbol || '').trim().toUpperCase();
+  const timeframe = String(req.query.timeframe || '1h');
   const coinRows = await db
     .select({
       coin: coins,
@@ -175,7 +214,7 @@ financeRouter.get('/coins/:symbol', async (req, res) => {
     .where(eq(coins.symbol, symbol))
     .limit(1);
 
-  if (coinRows.length === 0) return res.status(404).json({ error: 'Coin not found' });
+  if (coinRows.length === 0) return res.status(404).json({ error: 'العملة غير موجودة' });
   const { coin, creatorUsername, creatorUid } = coinRows[0];
 
   const coinTreasuries = await db
@@ -193,12 +232,14 @@ financeRouter.get('/coins/:symbol', async (req, res) => {
     .from(icoCampaigns)
     .where(eq(icoCampaigns.coinId, coin.id));
 
-  const recentTrades = await db
+  const allRecentTrades = await db
     .select()
     .from(trades)
     .where(eq(trades.baseCoinId, coin.id))
     .orderBy(desc(trades.createdAt))
-    .limit(20);
+    .limit(100);
+
+  const { candles, hasRealTrades } = buildCoinCandles(coin, allRecentTrades, timeframe);
 
   const issuanceLedger = await db
     .select()
@@ -208,11 +249,13 @@ financeRouter.get('/coins/:symbol', async (req, res) => {
     .limit(20);
 
   res.json({
-    coin: { ...coin, creatorUsername: creatorUsername || 'System', creatorUid },
+    coin: { ...coin, creatorUsername: creatorUsername || 'النظام', creatorUid },
     treasuries: coinTreasuries,
     pool: pool ?? null,
     icoCampaigns: campaigns,
-    recentTrades,
+    recentTrades: allRecentTrades.slice(0, 20),
+    candles,
+    hasRealTrades,
     issuanceLedger,
   });
 });
@@ -608,8 +651,8 @@ financeRouter.post('/treasury-approvals/:id/decide', async (req: AuthedRequest, 
         userId: updated.recipientUserId,
         targetRole: 'user',
         category: 'transfer',
-        title: `Treasury Expense ${decision}`,
-        body: `Expense "${updated.purpose}" (${updated.amount} GCO) was ${decision}.`,
+        title: `مصروف خزينة (${decision === 'approved' ? 'مقبول' : 'مرفوض'})`,
+        body: `طلب المصروف "${updated.purpose}" بمبلغ ${updated.amount} GCO تم ${decision === 'approved' ? 'اعتماده وصرفه' : 'رفضه'}.`,
       },
     ]);
 

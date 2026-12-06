@@ -1,14 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  Bell,
   BookOpen,
   Camera,
   CheckCircle2,
   Crown,
-  Globe,
   Heart,
-  HelpCircle,
   LayoutGrid,
   LogOut,
   MessageCircle,
@@ -18,8 +15,8 @@ import {
   Send,
   Shield,
   Sun,
-  User,
-  Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import {
@@ -30,12 +27,13 @@ import {
   formatNum,
   formatTimeAgo,
   SubPageHeader,
+  translateStatusAr,
+  translateTierAr,
   VerifiedBadge,
 } from '../ui/PagePrimitives.tsx';
 
 export const CommunityView: React.FC = () => {
-  const { lang, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [tab, setTab] = useState<'feed' | 'users'>('feed');
   const [data, setData] = useState<any>({ posts: [], groups: [], directory: [], followingIds: [] });
@@ -60,13 +58,13 @@ export const CommunityView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ content, coinTag: coinTag || undefined }),
       });
-      pushToast(isAr ? 'تم نشر المنشور' : 'Post published', undefined, 'success');
+      pushToast('تم نشر المنشور', undefined, 'success');
       setPostOpen(false);
       setContent('');
       setCoinTag('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر النشر', err.message, 'error');
     }
   };
 
@@ -78,8 +76,8 @@ export const CommunityView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'المجتمع' : 'Community'}
-        subtitle={isAr ? 'منشورات ونقاشات داخل المنصة' : 'Posts & discussions'}
+        title="المجتمع"
+        subtitle="منشورات ونقاشات داخل المنصة"
         action={
           <button
             type="button"
@@ -87,7 +85,7 @@ export const CommunityView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{isAr ? 'منشور' : 'Post'}</span>
+            <span>منشور</span>
           </button>
         }
       />
@@ -98,14 +96,14 @@ export const CommunityView: React.FC = () => {
           onClick={() => setTab('feed')}
           className={`min-h-[40px] text-xs ${tab === 'feed' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'الكل' : 'All Posts'}
+          الكل
         </button>
         <button
           type="button"
           onClick={() => setTab('users')}
           className={`min-h-[40px] text-xs ${tab === 'users' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? `المستخدمون (${data.directory?.length || 0})` : `Users (${data.directory?.length || 0})`}
+          المستخدمون ({data.directory?.length || 0})
         </button>
       </div>
 
@@ -113,8 +111,8 @@ export const CommunityView: React.FC = () => {
         data.posts.length === 0 ? (
           <EmptyStateCard
             icon={<MessageCircle className="w-7 h-7" />}
-            title={isAr ? 'لا توجد منشورات بعد' : 'No posts yet'}
-            description={isAr ? 'شارك أول منشور مع مجتمع Gcoin Wallet.' : 'Be the first to post.'}
+            title="لا توجد منشورات بعد"
+            description="شارك أول منشور مع مجتمع محفظة جي كوين."
           />
         ) : (
           <div className="space-y-3">
@@ -135,7 +133,7 @@ export const CommunityView: React.FC = () => {
                         {row.authorVerified && <VerifiedBadge className="w-3.5 h-3.5" />}
                       </div>
                       <p className="text-[11px] text-[#6B7280]">
-                        @{row.authorUsername} · {formatTimeAgo(row.post.createdAt, lang)}
+                        @{row.authorUsername} · {formatTimeAgo(row.post.createdAt)}
                       </p>
                     </div>
                   </div>
@@ -182,17 +180,18 @@ export const CommunityView: React.FC = () => {
                   <p className="text-xs font-mono-num text-[#6B7280]">@{u.username}</p>
                 </div>
               </div>
-              <span className="text-xs font-bold text-[#9A7209]">{u.membershipTier}</span>
+              <span className="text-xs font-bold text-[#9A7209]">
+                {translateTierAr(u.membershipTier)}
+              </span>
             </div>
           ))}
         </div>
       )}
 
-      {/* New Post Sheet (Matches Screenshot 4: منشور جديد / ما الجديد؟) */}
       <BottomSheet
         open={postOpen}
         onClose={() => setPostOpen(false)}
-        title={isAr ? 'منشور جديد' : 'New Post'}
+        title="منشور جديد"
       >
         <form onSubmit={publishPost} className="space-y-4">
           <textarea
@@ -200,23 +199,21 @@ export const CommunityView: React.FC = () => {
             required
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder={isAr ? 'ما الجديد؟' : "What's new?"}
+            placeholder="ما الجديد؟"
             className="gc-input py-3.5"
           />
           <input
             type="text"
             value={coinTag}
             onChange={(e) => setCoinTag(e.target.value.toUpperCase())}
-            placeholder={isAr ? 'رمز عملة مرتبط (اختياري مثال: GCO)' : 'Coin tag (optional)'}
+            placeholder="رمز عملة مرتبط (اختياري مثال: GCO)"
             className="gc-input font-mono-num"
           />
           <p className="text-[11px] text-[#6B7280] text-center">
-            {isAr
-              ? 'المنشور عام لجميع مستخدمي المنصة، والحذف متاح لك وحدك.'
-              : 'Posts are public across the platform.'}
+            المنشور عام لجميع مستخدمي المنصة، والحذف متاح لك وحدك.
           </p>
           <button type="submit" disabled={!content.trim()} className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'نشر' : 'Publish'}
+            نشر
           </button>
         </form>
       </BottomSheet>
@@ -225,8 +222,7 @@ export const CommunityView: React.FC = () => {
 };
 
 export const MembershipsView: React.FC = () => {
-  const { lang, apiFetch, pushToast, refreshUser } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, refreshUser } = useApp();
 
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const [info, setInfo] = useState<any>(null);
@@ -249,11 +245,11 @@ export const MembershipsView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ tier, billing }),
       });
-      pushToast(isAr ? `تم الترقية إلى باقة ${tier}` : `Upgraded to ${tier}`, undefined, 'success');
+      pushToast(`تم الترقية إلى الباقة ${translateTierAr(tier)}`, undefined, 'success');
       await refreshUser();
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ في الترقية', err.message, 'error');
     } finally {
       setBusyTier(null);
     }
@@ -261,7 +257,7 @@ export const MembershipsView: React.FC = () => {
 
   const cancelMembership = async () => {
     await apiFetch('/api/memberships/cancel', { method: 'POST' });
-    pushToast(isAr ? 'تم إلغاء التجديد التلقائي' : 'Membership auto-renew cancelled', undefined, 'info');
+    pushToast('تم إلغاء التجديد التلقائي', undefined, 'info');
     load();
   };
 
@@ -275,33 +271,29 @@ export const MembershipsView: React.FC = () => {
   };
 
   const tiers = [
-    { id: 'Free', monthly: 0, annual: 0, discount: '0%', descAr: 'الباقة الأساسية المجانية', descEn: 'Base Free Plan' },
-    { id: 'Silver', monthly: 50, annual: 500, discount: '10%', descAr: 'خصم 10% على الرسوم وأولوية الدعم', descEn: '10% fee discount' },
-    { id: 'Gold', monthly: 120, annual: 1200, discount: '25%', descAr: 'خصم 25% على الرسوم وشارة ذهبية', descEn: '25% fee discount & badge' },
-    { id: 'Platinum', monthly: 300, annual: 3000, discount: '40%', descAr: 'خصم 40% وحدود أعلى للتداول والتحويل', descEn: '40% fee discount & higher limits' },
-    { id: 'VIP', monthly: 800, annual: 8000, discount: '60%', descAr: 'خصم 60% ودعم VIP مخصص وخدمات النخبة', descEn: '60% fee discount & VIP concierge' },
+    { id: 'Free', labelAr: 'المجانية', monthly: 0, annual: 0, discount: '0%', descAr: 'الباقة الأساسية المجانية' },
+    { id: 'Silver', labelAr: 'الفضية', monthly: 50, annual: 500, discount: '10%', descAr: 'خصم 10% على الرسوم وأولوية الدعم' },
+    { id: 'Gold', labelAr: 'الذهبية', monthly: 120, annual: 1200, discount: '25%', descAr: 'خصم 25% على الرسوم وشارة ذهبية' },
+    { id: 'Platinum', labelAr: 'البلاتينية', monthly: 300, annual: 3000, discount: '40%', descAr: 'خصم 40% وحدود أعلى للتداول والتحويل' },
+    { id: 'VIP', labelAr: 'كبار الشخصيات', monthly: 800, annual: 8000, discount: '60%', descAr: 'خصم 60% ودعم خاص وخدمات النخبة' },
   ];
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'العضويات' : 'Memberships'}
-        subtitle={
-          isAr
-            ? `خطتك الحالية: ${info?.currentTier || 'Free'}`
-            : `Current Plan: ${info?.currentTier || 'Free'}`
-        }
+        title="العضويات"
+        subtitle={`خطتك الحالية: ${translateTierAr(info?.currentTier || 'Free')}`}
       />
 
       {info?.currentTier && info.currentTier !== 'Free' && (
         <div className="gc-hero-pastel p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {info.currentTier} {info.membershipCancelled ? (isAr ? '(ملغاة)' : '(Cancelled)') : ''}
+              الباقة {translateTierAr(info.currentTier)} {info.membershipCancelled ? '(ملغاة)' : ''}
             </p>
             <p className="text-xs text-[#6B7280] mt-0.5">
               {info.expiresAt
-                ? `${isAr ? 'تنتهي في:' : 'Expires:'} ${new Date(info.expiresAt).toLocaleDateString()}`
+                ? `تنتهي في: ${new Date(info.expiresAt).toLocaleDateString('ar-SA')}`
                 : ''}
             </p>
           </div>
@@ -311,7 +303,7 @@ export const MembershipsView: React.FC = () => {
               onClick={toggleAutoRenew}
               className="min-h-[38px] px-3.5 rounded-full bg-white dark:bg-slate-800 border border-[#ECEEF2] text-xs font-bold"
             >
-              {info.autoRenew ? (isAr ? 'إيقاف التجديد' : 'Disable Auto-Renew') : isAr ? 'تفعيل التجديد' : 'Enable Auto-Renew'}
+              {info.autoRenew ? 'إيقاف التجديد' : 'تفعيل التجديد'}
             </button>
             {!info.membershipCancelled && (
               <button
@@ -319,7 +311,7 @@ export const MembershipsView: React.FC = () => {
                 onClick={cancelMembership}
                 className="min-h-[38px] px-3.5 rounded-full bg-red-50 text-red-600 text-xs font-bold"
               >
-                {isAr ? 'إلغاء العضوية' : 'Cancel'}
+                إلغاء العضوية
               </button>
             )}
           </div>
@@ -332,14 +324,14 @@ export const MembershipsView: React.FC = () => {
           onClick={() => setBilling('monthly')}
           className={`min-h-[38px] text-xs ${billing === 'monthly' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'شهري' : 'Monthly'}
+          شهري
         </button>
         <button
           type="button"
           onClick={() => setBilling('annual')}
           className={`min-h-[38px] text-xs ${billing === 'annual' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'سنوي (وفر 17%)' : 'Annual'}
+          سنوي (وفر 17%)
         </button>
       </div>
 
@@ -353,17 +345,17 @@ export const MembershipsView: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Crown className="w-5 h-5 text-[#9A7209]" />
                   <span className="font-extrabold text-base text-[#111827] dark:text-white">
-                    {tier.id}
+                    {tier.labelAr}
                   </span>
                 </div>
                 <span className="text-xs font-bold text-[#10B981]">-{tier.discount}</span>
               </div>
 
               <p className="font-mono-num text-2xl font-extrabold text-[#111827] dark:text-white">
-                {price} <span className="text-xs font-bold text-[#9A7209]">GCO / {billing === 'monthly' ? (isAr ? 'شهر' : 'mo') : isAr ? 'سنة' : 'yr'}</span>
+                {price} <span className="text-xs font-bold text-[#9A7209]">GCO / {billing === 'monthly' ? 'شهر' : 'سنة'}</span>
               </p>
 
-              <p className="text-xs text-[#6B7280]">{isAr ? tier.descAr : tier.descEn}</p>
+              <p className="text-xs text-[#6B7280]">{tier.descAr}</p>
 
               {tier.id !== 'Free' && (
                 <button
@@ -373,10 +365,10 @@ export const MembershipsView: React.FC = () => {
                   className="w-full min-h-[42px] gc-btn-gold text-xs"
                 >
                   {isCurrent
-                    ? isAr ? 'باقتك الحالية' : 'Current Plan'
+                    ? 'باقتك الحالية'
                     : busyTier === tier.id
-                    ? isAr ? 'جاري الترقية...' : 'Upgrading...'
-                    : isAr ? `الترقية إلى ${tier.id}` : `Upgrade to ${tier.id}`}
+                    ? 'جاري الترقية...'
+                    : `الترقية إلى ${tier.labelAr}`}
                 </button>
               )}
             </div>
@@ -388,8 +380,7 @@ export const MembershipsView: React.FC = () => {
 };
 
 export const MiniAppsView: React.FC = () => {
-  const { lang, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [apps, setApps] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
@@ -414,28 +405,28 @@ export const MiniAppsView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ name, description, endpointUrl }),
       });
-      pushToast(isAr ? 'تم إرسال التطبيق للمراجعة' : 'Mini-app submitted', undefined, 'success');
+      pushToast('تم إرسال التطبيق للمراجعة', undefined, 'success');
       setOpen(false);
       setName('');
       setDescription('');
       setEndpointUrl('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     }
   };
 
   const installApp = async (id: number) => {
     await apiFetch(`/api/mini-apps/${id}/install`, { method: 'POST' });
-    pushToast(isAr ? 'تم التثبيت بنجاح' : 'Installed', undefined, 'success');
+    pushToast('تم التثبيت بنجاح', undefined, 'success');
     load();
   };
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'التطبيقات المصغرة' : 'Mini Apps'}
-        subtitle={isAr ? 'متجر الخدمات والتطبيقات المرتبطة بالمنظومة' : 'Ecosystem mini-apps'}
+        title="التطبيقات المصغرة"
+        subtitle="متجر الخدمات والتطبيقات المرتبطة بالمنظومة"
         action={
           <button
             type="button"
@@ -443,7 +434,7 @@ export const MiniAppsView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'إضافة تطبيق' : 'Submit App'}</span>
+            <span>إضافة تطبيق</span>
           </button>
         }
       />
@@ -451,7 +442,7 @@ export const MiniAppsView: React.FC = () => {
       {apps.length === 0 ? (
         <EmptyStateCard
           icon={<LayoutGrid className="w-7 h-7" />}
-          title={isAr ? 'لا توجد تطبيقات مصغرة بعد' : 'No mini-apps yet'}
+          title="لا توجد تطبيقات مصغرة بعد"
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -459,7 +450,7 @@ export const MiniAppsView: React.FC = () => {
             <div key={row.app.id} className="gc-card p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="font-extrabold text-sm text-[#111827] dark:text-white">{row.app.name}</p>
-                <span className="text-xs font-bold text-[#9A7209]">{row.app.status}</span>
+                <span className="text-xs font-bold text-[#9A7209]">{translateStatusAr(row.app.status)}</span>
               </div>
               <p className="text-xs text-[#6B7280]">{row.app.description}</p>
               <button
@@ -467,7 +458,7 @@ export const MiniAppsView: React.FC = () => {
                 onClick={() => installApp(row.app.id)}
                 className="w-full min-h-[40px] gc-btn-gold-soft text-xs"
               >
-                {isAr ? `تثبيت (${row.app.installCount})` : `Install (${row.app.installCount})`}
+                تثبيت ({row.app.installCount})
               </button>
             </div>
           ))}
@@ -477,7 +468,7 @@ export const MiniAppsView: React.FC = () => {
       <BottomSheet
         open={open}
         onClose={() => setOpen(false)}
-        title={isAr ? 'تسجيل تطبيق مصغر' : 'Submit Mini App'}
+        title="تسجيل تطبيق مصغر"
       >
         <form onSubmit={submitApp} className="space-y-3.5">
           <input
@@ -485,7 +476,7 @@ export const MiniAppsView: React.FC = () => {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={isAr ? 'اسم التطبيق' : 'App Name'}
+            placeholder="اسم التطبيق"
             className="gc-input"
           />
           <input
@@ -493,18 +484,18 @@ export const MiniAppsView: React.FC = () => {
             required
             value={endpointUrl}
             onChange={(e) => setEndpointUrl(e.target.value)}
-            placeholder="https://..."
+            placeholder="رابط التطبيق (https://...)"
             className="gc-input"
           />
           <textarea
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={isAr ? 'الوصف' : 'Description'}
+            placeholder="الوصف"
             className="gc-input py-3"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'إرسال للمراجعة' : 'Submit'}
+            إرسال للمراجعة
           </button>
         </form>
       </BottomSheet>
@@ -513,8 +504,7 @@ export const MiniAppsView: React.FC = () => {
 };
 
 export const ProfileView: React.FC = () => {
-  const { lang, user, apiFetch, pushToast, refreshUser, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { user, apiFetch, pushToast, refreshUser, navigateMore } = useApp();
 
   const [meData, setMeData] = useState<any>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -541,10 +531,10 @@ export const ProfileView: React.FC = () => {
         body: JSON.stringify({ displayName, bio, telegramHandle }),
       });
       await refreshUser();
-      pushToast(isAr ? 'تم تحديث الملف الشخصي' : 'Profile updated', undefined, 'success');
+      pushToast('تم تحديث الملف الشخصي', undefined, 'success');
       setEditOpen(false);
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     }
   };
 
@@ -553,14 +543,14 @@ export const ProfileView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الملف الشخصي' : 'Profile'}
+        title="الملف الشخصي"
         action={
           <button
             type="button"
             onClick={() => setEditOpen(true)}
             className="gc-btn-gold-soft px-4 py-2 text-xs"
           >
-            {isAr ? 'تعديل' : 'Edit'}
+            تعديل
           </button>
         }
       />
@@ -575,6 +565,7 @@ export const ProfileView: React.FC = () => {
           <button
             type="button"
             onClick={() => setEditOpen(true)}
+            aria-label="تعديل الصورة"
             className="absolute bottom-0 end-0 w-7 h-7 rounded-full bg-[#9A7209] text-white flex items-center justify-center shadow"
           >
             <Camera className="w-3.5 h-3.5" />
@@ -587,24 +578,26 @@ export const ProfileView: React.FC = () => {
           {user?.isVerified && <VerifiedBadge />}
         </div>
         <p className="text-xs font-mono-num text-[#6B7280]">
-          @{user?.username} · ID: {user?.uid}
+          @{user?.username} · المعرّف: {user?.uid}
         </p>
         {user?.bio && <p className="text-xs text-[#6B7280] max-w-sm">{user.bio}</p>}
       </div>
 
       <div className="grid grid-cols-3 gap-3">
         <div className="gc-card p-3.5 text-center">
-          <p className="text-[11px] text-[#6B7280]">{isAr ? 'العضوية' : 'Tier'}</p>
-          <p className="text-sm font-extrabold text-[#9A7209] mt-0.5">{user?.membershipTier}</p>
+          <p className="text-[11px] text-[#6B7280]">العضوية</p>
+          <p className="text-sm font-extrabold text-[#9A7209] mt-0.5">
+            {translateTierAr(user?.membershipTier)}
+          </p>
         </div>
         <div className="gc-card p-3.5 text-center">
-          <p className="text-[11px] text-[#6B7280]">{isAr ? 'النقاط' : 'Points'}</p>
+          <p className="text-[11px] text-[#6B7280]">النقاط</p>
           <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white mt-0.5">
             {user?.loyaltyPoints ?? 0}
           </p>
         </div>
         <div className="gc-card p-3.5 text-center">
-          <p className="text-[11px] text-[#6B7280]">{isAr ? 'عملاتي' : 'My Coins'}</p>
+          <p className="text-[11px] text-[#6B7280]">عملاتي</p>
           <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white mt-0.5">
             {createdCoins.length}
           </p>
@@ -613,11 +606,11 @@ export const ProfileView: React.FC = () => {
 
       <div className="gc-card p-5 space-y-2 text-xs">
         <div className="flex justify-between">
-          <span className="text-[#6B7280]">{isAr ? 'البريد الإلكتروني' : 'Email'}</span>
+          <span className="text-[#6B7280]">البريد الإلكتروني</span>
           <span className="font-bold text-[#111827] dark:text-white">{user?.email || '-'}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[#6B7280]">Telegram</span>
+          <span className="text-[#6B7280]">حساب تيليجرام</span>
           <span className="font-bold text-[#111827] dark:text-white">{user?.telegramHandle || '-'}</span>
         </div>
       </div>
@@ -625,7 +618,7 @@ export const ProfileView: React.FC = () => {
       {createdCoins.length > 0 && (
         <div className="gc-card p-5 space-y-3">
           <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'عملاتي المُصدرة' : 'My Issued Coins'}
+            عملاتي المُصدرة
           </h3>
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
             {createdCoins.map((c) => (
@@ -637,9 +630,12 @@ export const ProfileView: React.FC = () => {
               >
                 <div className="flex items-center gap-2.5">
                   <CoinAvatar symbol={c.symbol} logoUrl={c.logoUrl} size="sm" />
-                  <span className="font-bold text-sm text-[#111827] dark:text-white">
-                    {c.symbol} · {c.name}
-                  </span>
+                  <div className="flex items-center gap-1">
+                    <span className="font-bold text-sm text-[#111827] dark:text-white">
+                      {c.symbol} · {c.name}
+                    </span>
+                    {(c.isVerified || c.isNative) && <VerifiedBadge className="w-3.5 h-3.5" />}
+                  </div>
                 </div>
                 <span className="font-mono-num text-xs font-bold text-[#9A7209]">
                   {formatNum(c.priceGco, 4)} GCO
@@ -653,7 +649,7 @@ export const ProfileView: React.FC = () => {
       <BottomSheet
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title={isAr ? 'تعديل الملف الشخصي' : 'Edit Profile'}
+        title="تعديل الملف الشخصي"
       >
         <form onSubmit={saveProfile} className="space-y-3.5">
           <input
@@ -661,25 +657,25 @@ export const ProfileView: React.FC = () => {
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder={isAr ? 'الاسم الظاهر' : 'Display Name'}
+            placeholder="الاسم الظاهر"
             className="gc-input"
           />
           <input
             type="text"
             value={telegramHandle}
             onChange={(e) => setTelegramHandle(e.target.value)}
-            placeholder="@telegram"
+            placeholder="معرف تيليجرام (مثال: @username)"
             className="gc-input"
           />
           <textarea
             rows={2}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            placeholder={isAr ? 'نبذة عنك' : 'Bio'}
+            placeholder="نبذة عنك"
             className="gc-input py-3"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'حفظ التغييرات' : 'Save'}
+            حفظ التغييرات
           </button>
         </form>
       </BottomSheet>
@@ -688,14 +684,21 @@ export const ProfileView: React.FC = () => {
 };
 
 export const SettingsView: React.FC = () => {
-  const { lang, setLang, theme, toggleTheme, navigateMore, logout } = useApp();
-  const isAr = lang === 'ar';
+  const {
+    theme,
+    toggleTheme,
+    soundEnabled,
+    toggleSound,
+    testNotificationSound,
+    navigateMore,
+    logout,
+  } = useApp();
 
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
       <SubPageHeader
-        title={isAr ? 'الإعدادات' : 'Settings'}
-        subtitle={isAr ? 'تخصيص المظهر واللغة وتفضيلات الحساب' : 'Appearance, language & account'}
+        title="الإعدادات"
+        subtitle="تخصيص المظهر وأصوات التنبيهات وتفضيلات الحساب"
       />
 
       <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800 overflow-hidden">
@@ -706,14 +709,16 @@ export const SettingsView: React.FC = () => {
         >
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center">
-              {theme === 'dark' ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-[#9A7209]" />}
+              {theme === 'dark' ? (
+                <Moon className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Sun className="w-4 h-4 text-[#9A7209]" />
+              )}
             </div>
             <div>
-              <p className="text-sm font-bold text-[#111827] dark:text-white">
-                {isAr ? 'الوضع الداكن' : 'Dark Mode'}
-              </p>
+              <p className="text-sm font-bold text-[#111827] dark:text-white">الوضع الداكن</p>
               <p className="text-xs text-[#6B7280]">
-                {theme === 'dark' ? (isAr ? 'مفعل' : 'On') : isAr ? 'الوضع الفاتح الافتراضي' : 'Light Default'}
+                {theme === 'dark' ? 'مفعّل' : 'الوضع الفاتح الافتراضي'}
               </p>
             </div>
           </div>
@@ -726,26 +731,46 @@ export const SettingsView: React.FC = () => {
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setLang(isAr ? 'en' : 'ar')}
-          className="w-full p-4 flex items-center justify-between text-start hover:bg-[#F8F9FB] dark:hover:bg-slate-800/40"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center">
-              <Globe className="w-4 h-4" />
+        <div className="w-full p-4 flex items-center justify-between gap-3 hover:bg-[#F8F9FB] dark:hover:bg-slate-800/40">
+          <button
+            type="button"
+            onClick={toggleSound}
+            className="flex items-center gap-3 text-start flex-1 min-w-0"
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center shrink-0">
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4 text-[#9A7209]" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-[#6B7280]" />
+              )}
             </div>
             <div>
-              <p className="text-sm font-bold text-[#111827] dark:text-white">
-                {isAr ? 'اللغة' : 'Language'}
+              <p className="text-sm font-bold text-[#111827] dark:text-white">أصوات الإشعارات</p>
+              <p className="text-xs text-[#6B7280]">
+                {soundEnabled ? 'نغمة مالية هادئة عند الإشعارات والمعاملات' : 'الصوت متوقف حالياً'}
               </p>
-              <p className="text-xs text-[#6B7280]">{isAr ? 'العربية' : 'English'}</p>
             </div>
+          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={testNotificationSound}
+              className="px-3 py-1.5 rounded-full bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300 text-xs font-bold"
+            >
+              تجربة الصوت
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label="تبديل صوت الإشعارات"
+              className={`w-11 h-6 rounded-full p-0.5 transition flex items-center ${
+                soundEnabled ? 'bg-[#9A7209] justify-end' : 'bg-slate-200 dark:bg-slate-700 justify-start'
+              }`}
+            >
+              <span className="w-5 h-5 rounded-full bg-white shadow" />
+            </button>
           </div>
-          <span className="text-xs font-extrabold text-[#9A7209]">
-            {isAr ? 'English' : 'العربية'}
-          </span>
-        </button>
+        </div>
 
         <button
           type="button"
@@ -757,7 +782,7 @@ export const SettingsView: React.FC = () => {
               <Shield className="w-4 h-4" />
             </div>
             <span className="text-sm font-bold text-[#111827] dark:text-white">
-              {isAr ? 'مركز الأمان والجلسات' : 'Security & Sessions'}
+              مركز الأمان والجلسات
             </span>
           </div>
         </button>
@@ -772,7 +797,7 @@ export const SettingsView: React.FC = () => {
               <Activity className="w-4 h-4 text-[#10B981]" />
             </div>
             <span className="text-sm font-bold text-[#111827] dark:text-white">
-              {isAr ? 'حالة الخدمات' : 'Service Status'}
+              حالة الخدمات
             </span>
           </div>
         </button>
@@ -784,15 +809,14 @@ export const SettingsView: React.FC = () => {
         className="w-full min-h-[48px] rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 font-bold text-sm flex items-center justify-center gap-2"
       >
         <LogOut className="w-4 h-4" />
-        <span>{isAr ? 'تسجيل الخروج' : 'Sign Out'}</span>
+        <span>تسجيل الخروج</span>
       </button>
     </div>
   );
 };
 
 export const LearnNewsView: React.FC = () => {
-  const { lang, apiFetch } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch } = useApp();
 
   const [category, setCategory] = useState<'all' | 'news' | 'tutorials' | 'faq'>('all');
   const [articles, setArticles] = useState<any[]>([]);
@@ -807,16 +831,16 @@ export const LearnNewsView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'التعلّم والأخبار' : 'Learn & News'}
-        subtitle={isAr ? 'أخبار المنصة، شروحات تعليمية، وأسئلة شائعة' : 'News, tutorials & FAQ'}
+        title="التعلّم والأخبار"
+        subtitle="أخبار المنصة، شروحات تعليمية، وأسئلة شائعة"
       />
 
       <div className="gc-pill-track grid grid-cols-4 gap-1">
         {[
-          { id: 'all', ar: 'الكل', en: 'All' },
-          { id: 'news', ar: 'أخبار المنصة', en: 'News' },
-          { id: 'tutorials', ar: 'شروحات', en: 'Tutorials' },
-          { id: 'faq', ar: 'الأسئلة الشائعة', en: 'FAQ' },
+          { id: 'all', ar: 'الكل' },
+          { id: 'news', ar: 'أخبار المنصة' },
+          { id: 'tutorials', ar: 'شروحات' },
+          { id: 'faq', ar: 'الأسئلة الشائعة' },
         ].map((c) => (
           <button
             key={c.id}
@@ -824,7 +848,7 @@ export const LearnNewsView: React.FC = () => {
             onClick={() => setCategory(c.id as any)}
             className={`min-h-[38px] text-[11px] ${category === c.id ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
           >
-            {isAr ? c.ar : c.en}
+            {c.ar}
           </button>
         ))}
       </div>
@@ -832,7 +856,7 @@ export const LearnNewsView: React.FC = () => {
       {articles.length === 0 ? (
         <EmptyStateCard
           icon={<BookOpen className="w-7 h-7" />}
-          title={isAr ? 'لا توجد مقالات في هذا القسم' : 'No articles in this category'}
+          title="لا توجد مقالات في هذا القسم"
         />
       ) : (
         <div className="space-y-4">
@@ -841,13 +865,13 @@ export const LearnNewsView: React.FC = () => {
               <div className="flex items-center justify-between text-[11px] text-[#9A7209] font-bold">
                 <span>
                   {art.category === 'news'
-                    ? isAr ? 'أخبار المنصة' : 'News'
+                    ? 'أخبار المنصة'
                     : art.category === 'tutorials'
-                    ? isAr ? 'شروحات' : 'Tutorial'
-                    : isAr ? 'الأسئلة الشائعة' : 'FAQ'}
+                    ? 'شروحات'
+                    : 'الأسئلة الشائعة'}
                 </span>
                 <span className="text-[#6B7280] font-normal">
-                  {new Date(art.createdAt).toLocaleDateString()}
+                  {new Date(art.createdAt).toLocaleDateString('ar-SA')}
                 </span>
               </div>
               <h3 className="text-base font-extrabold text-[#111827] dark:text-white">{art.title}</h3>
@@ -864,8 +888,7 @@ export const LearnNewsView: React.FC = () => {
 };
 
 export const ServiceStatusView: React.FC = () => {
-  const { lang, apiFetch } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch } = useApp();
   const [status, setStatus] = useState<any>(null);
 
   const load = useCallback(() => {
@@ -881,12 +904,13 @@ export const ServiceStatusView: React.FC = () => {
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
       <SubPageHeader
-        title={isAr ? 'حالة الخدمات' : 'Service Status'}
-        subtitle={isAr ? 'فحص فوري لسلامة الأنظمة ودفتر الأستاذ' : 'Live infrastructure check'}
+        title="حالة الخدمات"
+        subtitle="فحص فوري لسلامة الأنظمة ودفتر الأستاذ"
         action={
           <button
             type="button"
             onClick={load}
+            aria-label="تحديث حالة الخدمات"
             className="w-10 h-10 rounded-full bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center"
           >
             <RefreshCw className="w-4 h-4" />
@@ -900,12 +924,12 @@ export const ServiceStatusView: React.FC = () => {
           <div>
             <p className="text-sm font-extrabold text-[#111827] dark:text-white">
               {status?.overallStatus === 'operational'
-                ? isAr ? 'جميع الخدمات تعمل بشكل طبيعي' : 'All Systems Operational'
-                : isAr ? 'جاري الفحص...' : 'Checking...'}
+                ? 'جميع الخدمات تعمل بشكل طبيعي'
+                : 'جاري الفحص...'}
             </p>
             {status?.checkedAt && (
               <p className="text-[11px] font-mono-num text-[#6B7280]">
-                {new Date(status.checkedAt).toLocaleTimeString()}
+                {new Date(status.checkedAt).toLocaleTimeString('ar-SA')}
               </p>
             )}
           </div>
@@ -918,14 +942,14 @@ export const ServiceStatusView: React.FC = () => {
             <div>
               <p className="text-sm font-bold text-[#111827] dark:text-white">{svc.nameAr}</p>
               <p className="text-[11px] font-mono-num text-[#6B7280]">
-                {svc.latencyMs !== undefined ? `${svc.latencyMs}ms` : ''}
-                {svc.entriesCount !== undefined ? `${svc.entriesCount} entries` : ''}
-                {svc.activeOrders !== undefined ? `${svc.activeOrders} active orders` : ''}
-                {svc.activePools !== undefined ? `${svc.activePools} pools` : ''}
+                {svc.latencyMs !== undefined ? `${svc.latencyMs} مللي ثانية` : ''}
+                {svc.entriesCount !== undefined ? `${svc.entriesCount} قيد محاسبي` : ''}
+                {svc.activeOrders !== undefined ? `${svc.activeOrders} أمر نشط` : ''}
+                {svc.activePools !== undefined ? `${svc.activePools} بركة سيولة` : ''}
               </p>
             </div>
             <span className="text-xs font-extrabold text-[#10B981]">
-              {svc.status === 'operational' ? (isAr ? 'يعمل' : 'Operational') : svc.status}
+              {svc.status === 'operational' ? 'يعمل بكفاءة' : translateStatusAr(svc.status)}
             </span>
           </div>
         ))}

@@ -967,7 +967,7 @@ export async function initiateP2pTrade(params: {
     await tx.insert(p2pMessages).values({
       p2pTradeId: createdTrade.id,
       senderId: params.takerUserId,
-      message: `Escrow locked ${formatUnits(amountUnits, 4)} units. Buyer may now remit ${formatUnits(totalUsdUnits, 2)} USD via ${params.paymentMethod}.`,
+      message: `تم حجز ${formatUnits(amountUnits, 4)} وحدة في الضمان المالي. يمكن للمشتري الآن إرسال ${formatUnits(totalUsdUnits, 2)} دولار عبر ${params.paymentMethod}.`,
       isSystem: true,
     });
 
@@ -975,8 +975,8 @@ export async function initiateP2pTrade(params: {
       userId: ad.userId,
       targetRole: 'user',
       category: 'p2p',
-      title: `صفقة P2P جديدة (${tradeRef})`,
-      body: `تم حجز ${formatUnits(amountUnits, 4)} في الضمان المالي Escrow.`,
+      title: `صفقة تداول مباشر جديدة (${tradeRef})`,
+      body: `تم حجز ${formatUnits(amountUnits, 4)} في الضمان المالي.`,
       metadata: { tradeId: createdTrade.id },
     });
 
@@ -999,12 +999,12 @@ export async function releaseP2pEscrow(params: {
 
   const updated = await db.transaction(async (tx) => {
     const [trade] = await tx.select().from(p2pTrades).where(eq(p2pTrades.id, params.tradeId));
-    if (!trade) throw new Error('P2P trade not found');
+    if (!trade) throw new Error('صفقة التداول غير موجودة');
     if (!params.isAdmin && trade.sellerId !== params.actorUserId) {
-      throw new Error('Only the seller or an administrator can release Escrow');
+      throw new Error('فقط البائع أو المسؤول يمكنه تحرير الضمان المالي');
     }
     if (!['pending_payment', 'paid', 'disputed'].includes(trade.status)) {
-      throw new Error('Trade cannot be released in its current state');
+      throw new Error('لا يمكن تحرير الصفقة في حالتها الحالية');
     }
 
     const gcoCoin = await getGcoCoin(tx);
@@ -1079,8 +1079,8 @@ export async function releaseP2pEscrow(params: {
           userId: null,
           targetRole: 'admin',
           category: 'platform_earnings',
-          title: `${isOtc ? 'OTC' : 'P2P'} Platform Fee (${trade.tradeRef})`,
-          body: `${targetPlatformTreasury.name} received ${formatUnits(platformFeeCoinUnits, 4)} ${coin.symbol}.`,
+          title: `رسوم المنصة ${isOtc ? 'للتداول الفوري' : 'للتداول المباشر'} (${trade.tradeRef})`,
+          body: `استلمت ${targetPlatformTreasury.name} مبلغ ${formatUnits(platformFeeCoinUnits, 4)} ${coin.symbol}.`,
         });
       }
     }

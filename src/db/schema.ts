@@ -139,6 +139,7 @@ export const coins = pgTable('coins', {
   creatorAllocatedAt: timestamp('creator_allocated_at'),
   priceGco: numeric('price_gco', { precision: 24, scale: 8 }).notNull().default('1.00000000'),
   isNative: boolean('is_native').notNull().default(false),
+  isVerified: boolean('is_verified').notNull().default(false),
   isFeatured: boolean('is_featured').notNull().default(false),
   tradingSuspended: boolean('trading_suspended').notNull().default(false),
   telegramUrl: text('telegram_url'),

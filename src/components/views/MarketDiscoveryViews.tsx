@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BellRing, Copy, Plus, Search, Star, Trash2, TrendingUp } from 'lucide-react';
+import { BellRing, Copy, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import {
   BottomSheet,
   CoinAvatar,
   EmptyStateCard,
   formatNum,
+  MiniSparkline,
   SubPageHeader,
   VerifiedBadge,
 } from '../ui/PagePrimitives.tsx';
 
 export const GlobalSearchView: React.FC = () => {
-  const { lang, apiFetch, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, navigateMore } = useApp();
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any>(null);
@@ -34,8 +34,8 @@ export const GlobalSearchView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'البحث' : 'Search'}
-        subtitle={isAr ? 'عملات، مستخدمون، مقالات، وحركاتك' : 'Coins, users, articles & transactions'}
+        title="البحث"
+        subtitle="عملات، مستخدمون، مقالات، وحركاتك"
       />
 
       <div className="relative">
@@ -44,7 +44,7 @@ export const GlobalSearchView: React.FC = () => {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={isAr ? 'ابحث بالاسم أو الرمز...' : 'Search by name or symbol...'}
+          placeholder="ابحث بالاسم أو الرمز..."
           className="gc-input ps-11 border-[#9A7209]/40"
         />
       </div>
@@ -52,22 +52,16 @@ export const GlobalSearchView: React.FC = () => {
       {query.trim().length < 2 ? (
         <EmptyStateCard
           icon={<Search className="w-7 h-7" />}
-          title={isAr ? 'اكتب حرفين على الأقل' : 'Type at least 2 characters'}
-          description={
-            isAr
-              ? 'نبحث في العملات المتاحة، المستخدمين بأسمائهم، مقالات مركز التعلّم، وحركات حسابك.'
-              : 'Search across coins, users, learn articles, and your ledger history.'
-          }
+          title="اكتب حرفين على الأقل"
+          description="نبحث في العملات المتاحة، المستخدمين بأسمائهم، مقالات مركز التعلّم، وحركات حسابك."
         />
       ) : !results ? (
-        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">
-          {isAr ? 'جاري البحث...' : 'Searching...'}
-        </div>
+        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">جاري البحث...</div>
       ) : (
         <div className="space-y-5">
           {results.coins?.length > 0 && (
             <div className="gc-card p-4 space-y-2">
-              <p className="text-xs font-bold text-[#6B7280]">{isAr ? 'العملات' : 'Coins'}</p>
+              <p className="text-xs font-bold text-[#6B7280]">العملات</p>
               <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                 {results.coins.map((c: any) => (
                   <button
@@ -78,8 +72,9 @@ export const GlobalSearchView: React.FC = () => {
                   >
                     <div className="flex items-center gap-2.5">
                       <CoinAvatar symbol={c.symbol} logoUrl={c.logoUrl} isNative={c.isNative} size="sm" />
-                      <span className="font-bold text-sm text-[#111827] dark:text-white">
+                      <span className="font-bold text-sm text-[#111827] dark:text-white flex items-center gap-1">
                         {c.symbol} · {c.name}
+                        {(c.isNative || c.isVerified) && <VerifiedBadge className="w-3.5 h-3.5" />}
                       </span>
                     </div>
                     <span className="font-mono-num text-xs font-bold text-[#9A7209]">
@@ -93,7 +88,7 @@ export const GlobalSearchView: React.FC = () => {
 
           {results.users?.length > 0 && (
             <div className="gc-card p-4 space-y-2">
-              <p className="text-xs font-bold text-[#6B7280]">{isAr ? 'المستخدمون' : 'Users'}</p>
+              <p className="text-xs font-bold text-[#6B7280]">المستخدمون</p>
               <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                 {results.users.map((u: any) => (
                   <div key={u.id} className="py-2.5 flex items-center justify-between text-xs">
@@ -109,7 +104,7 @@ export const GlobalSearchView: React.FC = () => {
 
           {results.articles?.length > 0 && (
             <div className="gc-card p-4 space-y-2">
-              <p className="text-xs font-bold text-[#6B7280]">{isAr ? 'التعلّم والأخبار' : 'Learn & News'}</p>
+              <p className="text-xs font-bold text-[#6B7280]">التعلّم والأخبار</p>
               <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                 {results.articles.map((a: any) => (
                   <button
@@ -128,7 +123,7 @@ export const GlobalSearchView: React.FC = () => {
 
           {results.transactions?.length > 0 && (
             <div className="gc-card p-4 space-y-2">
-              <p className="text-xs font-bold text-[#6B7280]">{isAr ? 'حركاتك' : 'Transactions'}</p>
+              <p className="text-xs font-bold text-[#6B7280]">حركاتك</p>
               <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                 {results.transactions.map((t: any) => (
                   <button
@@ -149,10 +144,7 @@ export const GlobalSearchView: React.FC = () => {
             results.users?.length === 0 &&
             results.articles?.length === 0 &&
             results.transactions?.length === 0 && (
-              <EmptyStateCard
-                icon={<Search className="w-7 h-7" />}
-                title={isAr ? 'لا توجد نتائج مطابقة' : 'No matching results'}
-              />
+              <EmptyStateCard icon={<Search className="w-7 h-7" />} title="لا توجد نتائج مطابقة" />
             )}
         </div>
       )}
@@ -161,8 +153,7 @@ export const GlobalSearchView: React.FC = () => {
 };
 
 export const MarketWatchView: React.FC = () => {
-  const { lang, apiFetch, navigateMore, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, navigateMore, wsTick } = useApp();
 
   const [coins, setCoins] = useState<any[]>([]);
   const [filter, setFilter] = useState<'all' | 'gainers' | 'losers' | 'volume' | 'watched'>('all');
@@ -195,26 +186,26 @@ export const MarketWatchView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'متابعة السوق' : 'Market Watch'}
-        subtitle={isAr ? 'الأسعار، السيولة، وقائمة المفضلة' : 'Prices, 24h change & watchlist'}
+        title="متابعة السوق"
+        subtitle="الأسعار، الرسوم المصغرة، وقائمة المفضلة"
         action={
           <button
             type="button"
             onClick={() => navigateMore('price_alerts')}
             className="gc-btn-gold-soft px-3.5 py-2 text-xs"
           >
-            {isAr ? 'تنبيهات الأسعار' : 'Price Alerts'}
+            تنبيهات الأسعار
           </button>
         }
       />
 
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {[
-          { id: 'all', ar: 'الكل', en: 'All' },
-          { id: 'watched', ar: 'المفضلة', en: 'Watchlist' },
-          { id: 'gainers', ar: 'الأكثر ارتفاعاً', en: 'Top Gainers' },
-          { id: 'losers', ar: 'الأكثر انخفاضاً', en: 'Top Losers' },
-          { id: 'volume', ar: 'الأكثر تداولاً', en: 'Top Volume' },
+          { id: 'all', label: 'الكل' },
+          { id: 'watched', label: 'المفضلة' },
+          { id: 'gainers', label: 'الأكثر ارتفاعاً' },
+          { id: 'losers', label: 'الأكثر انخفاضاً' },
+          { id: 'volume', label: 'الأكثر تداولاً' },
         ].map((f) => (
           <button
             key={f.id}
@@ -226,7 +217,7 @@ export const MarketWatchView: React.FC = () => {
                 : 'bg-white dark:bg-[#131A26] border border-[#ECEEF2] dark:border-slate-800 text-[#6B7280]'
             }`}
           >
-            {isAr ? f.ar : f.en}
+            {f.label}
           </button>
         ))}
       </div>
@@ -234,7 +225,7 @@ export const MarketWatchView: React.FC = () => {
       <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800 overflow-hidden">
         {displayed.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#6B7280]">
-            {isAr ? 'لا توجد عملات في هذه القائمة.' : 'No coins in this list.'}
+            لا توجد عملات في هذه القائمة.
           </div>
         ) : (
           displayed.map((c) => (
@@ -259,26 +250,29 @@ export const MarketWatchView: React.FC = () => {
                     <span className="font-extrabold text-sm text-[#111827] dark:text-white">
                       {c.symbol}
                     </span>
-                    {(c.isNative || c.isFeatured) && <VerifiedBadge className="w-3.5 h-3.5" />}
+                    {(c.isNative || c.isVerified) && <VerifiedBadge className="w-3.5 h-3.5" />}
                   </div>
                   <p className="text-[11px] font-mono-num text-[#6B7280]">
-                    {isAr ? 'السيولة:' : 'Liq:'} {formatNum(c.liquidityGco, 2)} GCO
+                    السيولة: {formatNum(c.liquidityGco, 2)} GCO
                   </p>
                 </div>
               </div>
 
-              <div className="text-end font-mono-num shrink-0">
-                <p className="text-sm font-extrabold text-[#111827] dark:text-white">
-                  {formatNum(c.priceGco, 4)} GCO
-                </p>
-                <p
-                  className={`text-[11px] font-bold ${
-                    c.change24hPct >= 0 ? 'text-[#10B981]' : 'text-red-500'
-                  }`}
-                >
-                  {c.change24hPct >= 0 ? '+' : ''}
-                  {c.change24hPct}%
-                </p>
+              <div className="flex items-center gap-3 shrink-0">
+                <MiniSparkline points={c.sparkline} positive={c.change24hPct >= 0} />
+                <div className="text-end font-mono-num">
+                  <p className="text-sm font-extrabold text-[#111827] dark:text-white">
+                    {formatNum(c.priceGco, 4)} GCO
+                  </p>
+                  <p
+                    className={`text-[11px] font-bold ${
+                      c.change24hPct >= 0 ? 'text-[#10B981]' : 'text-red-500'
+                    }`}
+                  >
+                    {c.change24hPct >= 0 ? '+' : ''}
+                    {c.change24hPct}%
+                  </p>
+                </div>
               </div>
             </div>
           ))
@@ -289,8 +283,7 @@ export const MarketWatchView: React.FC = () => {
 };
 
 export const PriceAlertsView: React.FC = () => {
-  const { lang, apiFetch, pushToast, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, wsTick } = useApp();
 
   const [alerts, setAlerts] = useState<any[]>([]);
   const [coins, setCoins] = useState<any[]>([]);
@@ -322,12 +315,12 @@ export const PriceAlertsView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ coinId, condition, targetPriceGco }),
       });
-      pushToast(isAr ? 'تم إنشاء تنبيه السعر' : 'Price alert created', undefined, 'success');
+      pushToast('تم إنشاء تنبيه السعر', undefined, 'success');
       setOpen(false);
       setTargetPriceGco('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     }
   };
 
@@ -339,8 +332,8 @@ export const PriceAlertsView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'تنبيهات الأسعار' : 'Price Alerts'}
-        subtitle={isAr ? 'إشعار فوري عند بلوغ السعر المستهدف' : 'Instant alerts on target price'}
+        title="تنبيهات الأسعار"
+        subtitle="إشعار فوري وصوتي عند بلوغ السعر المستهدف"
         action={
           <button
             type="button"
@@ -348,7 +341,7 @@ export const PriceAlertsView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'تنبيه' : 'Alert'}</span>
+            <span>تنبيه</span>
           </button>
         }
       />
@@ -356,12 +349,8 @@ export const PriceAlertsView: React.FC = () => {
       {alerts.length === 0 ? (
         <EmptyStateCard
           icon={<BellRing className="w-7 h-7" />}
-          title={isAr ? 'لا توجد تنبيهات أسعار' : 'No price alerts yet'}
-          description={
-            isAr
-              ? 'أضف تنبيهاً لأي عملة ليصلك إشعار فوري عند تجاوز السعر أو هبوطه.'
-              : 'Create an alert to be notified when a coin hits your target price.'
-          }
+          title="لا توجد تنبيهات أسعار"
+          description="أضف تنبيهاً لأي عملة ليصلك إشعار فوري عند تجاوز السعر أو هبوطه."
         />
       ) : (
         <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800">
@@ -373,17 +362,13 @@ export const PriceAlertsView: React.FC = () => {
                   <p className="text-sm font-extrabold text-[#111827] dark:text-white">
                     {row.coinSymbol}/GCO{' '}
                     <span className="text-xs font-semibold text-[#9A7209]">
-                      {row.alert.condition === 'above_or_equal'
-                        ? isAr ? '≥' : '>='
-                        : isAr ? '≤' : '<='}{' '}
+                      {row.alert.condition === 'above_or_equal' ? '≥' : '≤'}{' '}
                       {formatNum(row.alert.targetPriceGco, 4)} GCO
                     </span>
                   </p>
                   <p className="text-xs text-[#6B7280]">
-                    {row.alert.isTriggered
-                      ? isAr ? 'تم التفعيل' : 'Triggered'
-                      : isAr ? 'نشط بالمراقبة' : 'Watching'}{' '}
-                    · {isAr ? 'الحالي:' : 'Now:'} {formatNum(row.currentPriceGco, 4)}
+                    {row.alert.isTriggered ? 'تم التفعيل' : 'نشط بالمراقبة'} · الحالي:{' '}
+                    {formatNum(row.currentPriceGco, 4)}
                   </p>
                 </div>
               </div>
@@ -393,7 +378,7 @@ export const PriceAlertsView: React.FC = () => {
                   type="button"
                   onClick={() => {
                     navigator.clipboard?.writeText(`${row.coinSymbol}/GCO`);
-                    pushToast(isAr ? 'تم نسخ الزوج' : 'Pair copied', undefined, 'info');
+                    pushToast('تم نسخ الزوج', undefined, 'info');
                   }}
                   className="p-2 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-[#6B7280]"
                 >
@@ -412,18 +397,18 @@ export const PriceAlertsView: React.FC = () => {
         </div>
       )}
 
-      <BottomSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={isAr ? 'تنبيه سعر جديد' : 'New Price Alert'}
-      >
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="تنبيه سعر جديد">
         <form onSubmit={handleCreate} className="space-y-3.5">
           {coins.length === 0 ? (
             <p className="text-xs text-red-500">
-              {isAr ? 'لا توجد عملات متقلبة السعر بعد (سعر GCO ثابت).' : 'No variable-price coins listed yet.'}
+              لا توجد عملات متقلبة السعر بعد (سعر GCO ثابت).
             </p>
           ) : (
-            <select value={coinId} onChange={(e) => setCoinId(Number(e.target.value))} className="gc-input">
+            <select
+              value={coinId}
+              onChange={(e) => setCoinId(Number(e.target.value))}
+              className="gc-input"
+            >
               {coins.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.symbol}/GCO ({formatNum(c.priceGco, 4)})
@@ -435,16 +420,20 @@ export const PriceAlertsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setCondition('above_or_equal')}
-              className={`min-h-[38px] text-xs ${condition === 'above_or_equal' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
+              className={`min-h-[38px] text-xs ${
+                condition === 'above_or_equal' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'
+              }`}
             >
-              {isAr ? 'يبلغ أو يتجاوز' : 'Above or Equal'}
+              يبلغ أو يتجاوز
             </button>
             <button
               type="button"
               onClick={() => setCondition('below_or_equal')}
-              className={`min-h-[38px] text-xs ${condition === 'below_or_equal' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
+              className={`min-h-[38px] text-xs ${
+                condition === 'below_or_equal' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'
+              }`}
             >
-              {isAr ? 'ينزل إلى أو أقل' : 'Below or Equal'}
+              ينزل إلى أو أقل
             </button>
           </div>
           <input
@@ -453,11 +442,11 @@ export const PriceAlertsView: React.FC = () => {
             required
             value={targetPriceGco}
             onChange={(e) => setTargetPriceGco(e.target.value)}
-            placeholder={isAr ? 'السعر المستهدف (GCO)' : 'Target Price (GCO)'}
+            placeholder="السعر المستهدف (GCO)"
             className="gc-input font-mono-num"
           />
           <button type="submit" disabled={coins.length === 0} className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'حفظ التنبيه' : 'Create Alert'}
+            حفظ التنبيه
           </button>
         </form>
       </BottomSheet>

@@ -5,6 +5,7 @@ import {
   auditLogs,
   coins,
   depositsWithdrawals,
+  earnProducts,
   exchangeOrders,
   learnArticles,
   ledgerEntries,
@@ -23,7 +24,12 @@ import {
   wallets,
 } from '../../db/schema.ts';
 import { AuthedRequest, requireAdmin, requireAuth } from '../auth.ts';
-import { executeLedgerTx, getGcoCoin, getPlatformSettingsRow } from '../ledger.ts';
+import {
+  executeLedgerTx,
+  getGcoCoin,
+  getPlatformSettingsRow,
+  recordAndDispatchNotifications,
+} from '../ledger.ts';
 import { formatUnits, parseUnits } from '../math.ts';
 import { emitToUser } from '../realtime.ts';
 import {
@@ -57,7 +63,11 @@ adminRouter.get('/overview', async (_req, res) => {
     .from(users)
     .orderBy(desc(users.createdAt));
 
-  const allCoins = await db.select().from(coins).orderBy(desc(coins.isNative), desc(coins.createdAt));
+  const allCoins = await db
+    .select()
+    .from(coins)
+    .orderBy(desc(coins.isNative), desc(coins.isVerified), desc(coins.createdAt));
+
   const allTreasuries = await db
     .select({
       treasury: treasuries,
@@ -77,27 +87,63 @@ adminRouter.get('/overview', async (_req, res) => {
     .from(depositsWithdrawals)
     .innerJoin(users, eq(depositsWithdrawals.userId, users.id))
     .orderBy(desc(depositsWithdrawals.createdAt))
-    .limit(50);
+    .limit(60);
 
   const p2pDisputes = await db
     .select()
     .from(p2pTrades)
     .orderBy(desc(p2pTrades.createdAt))
-    .limit(40);
+    .limit(50);
 
-  const allP2pAds = await db.select().from(p2pAds).orderBy(desc(p2pAds.createdAt)).limit(40);
-  const allOrders = await db.select().from(exchangeOrders).orderBy(desc(exchangeOrders.createdAt)).limit(40);
-  const allTrades = await db.select().from(trades).orderBy(desc(trades.createdAt)).limit(40);
+  const allP2pAds = await db
+    .select({
+      ad: p2pAds,
+      username: users.username,
+      coinSymbol: coins.symbol,
+    })
+    .from(p2pAds)
+    .innerJoin(users, eq(p2pAds.userId, users.id))
+    .innerJoin(coins, eq(p2pAds.coinId, coins.id))
+    .orderBy(desc(p2pAds.createdAt))
+    .limit(50);
+
+  const allOrders = await db.select().from(exchangeOrders).orderBy(desc(exchangeOrders.createdAt)).limit(50);
+  const allTrades = await db.select().from(trades).orderBy(desc(trades.createdAt)).limit(50);
   const allProjects = await db.select().from(projects).orderBy(desc(projects.createdAt));
   const allMiniApps = await db.select().from(miniApps).orderBy(desc(miniApps.createdAt));
   const allTickets = await db.select().from(supportTickets).orderBy(desc(supportTickets.createdAt));
-  const recentLedger = await db.select().from(ledgerTransactions).orderBy(desc(ledgerTransactions.createdAt)).limit(50);
-  const recentAudit = await db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(50);
-  const alerts = await db.select().from(securityAlerts).orderBy(desc(securityAlerts.createdAt)).limit(30);
+  const recentLedger = await db.select().from(ledgerTransactions).orderBy(desc(ledgerTransactions.createdAt)).limit(60);
+  const recentAudit = await db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(60);
+  const alerts = await db.select().from(securityAlerts).orderBy(desc(securityAlerts.createdAt)).limit(40);
   const articles = await db.select().from(learnArticles).orderBy(desc(learnArticles.createdAt));
-  const pendingReferrals = allUsers.filter((u) => (u as any).referralRewardStatus === 'pending');
+  const allEarnProducts = await db
+    .select({
+      product: earnProducts,
+      coinSymbol: coins.symbol,
+    })
+    .from(earnProducts)
+    .innerJoin(coins, eq(earnProducts.coinId, coins.id))
+    .orderBy(desc(earnProducts.createdAt));
+
+  const pendingReferrals = allUsers.filter((u) => u.referralRewardStatus === 'pending');
+
+  const stats = {
+    totalUsers: allUsers.length,
+    verifiedUsers: allUsers.filter((u) => u.isVerified).length,
+    bannedUsers: allUsers.filter((u) => u.isBanned).length,
+    totalCoins: allCoins.length,
+    verifiedCoins: allCoins.filter((c) => c.isVerified || c.isNative).length,
+    suspendedCoins: allCoins.filter((c) => c.tradingSuspended).length,
+    pendingFinCount: pendingFinRequests.filter((r) => r.req.status === 'pending').length,
+    disputedTradesCount: p2pDisputes.filter((t) => t.status === 'disputed').length,
+    openTicketsCount: allTickets.filter((t) => t.status !== 'resolved').length,
+    activeProjectsCount: allProjects.filter((p) => p.status === 'active').length,
+    activeAdsCount: allP2pAds.filter((a) => a.ad.isActive).length,
+    activeEarnCount: allEarnProducts.filter((e) => e.product.isActive).length,
+  };
 
   res.json({
+    stats,
     settings,
     users: allUsers,
     coins: allCoins,
@@ -114,6 +160,7 @@ adminRouter.get('/overview', async (_req, res) => {
     auditLogs: recentAudit,
     securityAlerts: alerts,
     learnArticles: articles,
+    earnProducts: allEarnProducts,
     pendingReferrals,
   });
 });
@@ -170,10 +217,69 @@ adminRouter.patch('/settings', async (req: AuthedRequest, res) => {
   res.json({ settings: updated });
 });
 
+// Global Broadcast Notification to All Active Users or Single User
+adminRouter.post('/broadcast', async (req: AuthedRequest, res) => {
+  try {
+    const { title, body, targetUserId } = req.body ?? {};
+    const cleanTitle = String(title || '').trim();
+    const cleanBody = String(body || '').trim();
+    if (!cleanTitle || !cleanBody) {
+      return res.status(400).json({ error: 'العنوان والمحتوى مطلوبان لإرسال الإشعار' });
+    }
+
+    if (targetUserId) {
+      await recordAndDispatchNotifications([
+        {
+          userId: Number(targetUserId),
+          targetRole: 'user',
+          category: 'system',
+          title: cleanTitle,
+          body: cleanBody,
+        },
+      ]);
+      await db.insert(auditLogs).values({
+        actorUserId: req.authUser!.id,
+        action: 'ADMIN_BROADCAST_USER',
+        targetType: 'user',
+        targetId: String(targetUserId),
+        detailsJson: JSON.stringify({ title: cleanTitle }),
+      });
+      return res.json({ ok: true, recipientsCount: 1 });
+    }
+
+    const activeUsers = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.isBanned, false));
+
+    const payload = activeUsers.map((u) => ({
+      userId: u.id,
+      targetRole: 'user' as const,
+      category: 'system',
+      title: cleanTitle,
+      body: cleanBody,
+    }));
+
+    await recordAndDispatchNotifications(payload);
+
+    await db.insert(auditLogs).values({
+      actorUserId: req.authUser!.id,
+      action: 'ADMIN_BROADCAST_ALL',
+      targetType: 'platform',
+      targetId: 'all_users',
+      detailsJson: JSON.stringify({ title: cleanTitle, count: activeUsers.length }),
+    });
+
+    res.json({ ok: true, recipientsCount: activeUsers.length });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'تعذر إرسال الإشعار الجماعي' });
+  }
+});
+
 adminRouter.post('/users/:id/action', async (req: AuthedRequest, res) => {
   try {
     const targetUserId = Number(req.params.id);
-    const { action, role, creditGcoAmount } = req.body ?? {};
+    const { action, role, membershipTier, creditGcoAmount, debitGcoAmount } = req.body ?? {};
 
     if (action === 'ban') {
       await db.update(users).set({ isBanned: true }).where(eq(users.id, targetUserId));
@@ -181,15 +287,48 @@ adminRouter.post('/users/:id/action', async (req: AuthedRequest, res) => {
       await db.update(users).set({ isBanned: false }).where(eq(users.id, targetUserId));
     } else if (action === 'verify') {
       await db.update(users).set({ isVerified: true }).where(eq(users.id, targetUserId));
+      await recordAndDispatchNotifications([
+        {
+          userId: targetUserId,
+          targetRole: 'user',
+          category: 'system',
+          title: 'تم توثيق حسابك بنجاح',
+          body: 'حصل حسابك على شارة التوثيق الرسمية من إدارة المنصة.',
+        },
+      ]);
+    } else if (action === 'unverify') {
+      await db.update(users).set({ isVerified: false }).where(eq(users.id, targetUserId));
     } else if (action === 'lock_wallet') {
       await db.update(users).set({ walletLocked: true }).where(eq(users.id, targetUserId));
     } else if (action === 'unlock_wallet') {
       await db.update(users).set({ walletLocked: false }).where(eq(users.id, targetUserId));
-    } else if (action === 'set_role' && ['user', 'support', 'moderator', 'admin'].includes(role)) {
+    } else if (
+      action === 'set_role' &&
+      ['user', 'support', 'moderator', 'admin', 'super_admin'].includes(role)
+    ) {
       await db.update(users).set({ role }).where(eq(users.id, targetUserId));
+    } else if (
+      action === 'set_membership' &&
+      ['Free', 'Silver', 'Gold', 'Platinum', 'VIP'].includes(membershipTier)
+    ) {
+      const expires =
+        membershipTier === 'Free' ? null : new Date(Date.now() + 30 * 86400_000);
+      await db
+        .update(users)
+        .set({ membershipTier, membershipExpiresAt: expires })
+        .where(eq(users.id, targetUserId));
+      await recordAndDispatchNotifications([
+        {
+          userId: targetUserId,
+          targetRole: 'user',
+          category: 'system',
+          title: `تم تحديث عضويتك إلى ${membershipTier}`,
+          body: 'قامت الإدارة بتحديث مستوى العضوية الخاص بحسابك.',
+        },
+      ]);
     } else if (action === 'credit_gco') {
       const amountUnits = parseUnits(creditGcoAmount);
-      if (amountUnits <= 0n) throw new Error('Positive GCO amount required');
+      if (amountUnits <= 0n) throw new Error('يجب إدخال مبلغ GCO موجب');
       await db.transaction(async (tx) => {
         const gco = await getGcoCoin(tx);
         await executeLedgerTx(tx, {
@@ -198,7 +337,7 @@ adminRouter.post('/users/:id/action', async (req: AuthedRequest, res) => {
           coinId: gco.id,
           referenceType: 'user',
           referenceId: String(targetUserId),
-          description: `Admin authorized GCO credit (${formatUnits(amountUnits, 2)} GCO)`,
+          description: `إيداع إداري معتمد (${formatUnits(amountUnits, 2)} GCO)`,
           postings: [
             {
               accountType: 'system_issuance',
@@ -219,9 +358,59 @@ adminRouter.post('/users/:id/action', async (req: AuthedRequest, res) => {
           ],
         });
       });
+      await recordAndDispatchNotifications([
+        {
+          userId: targetUserId,
+          targetRole: 'user',
+          category: 'transfer',
+          title: `تمت إضافة ${formatUnits(amountUnits, 2)} GCO لحسابك`,
+          body: 'أضافت الإدارة رصيد GCO إلى محفظتك المتاحة.',
+        },
+      ]);
       emitToUser(targetUserId, 'wallet:updated', { adminCredit: true });
+    } else if (action === 'debit_gco') {
+      const amountUnits = parseUnits(debitGcoAmount);
+      if (amountUnits <= 0n) throw new Error('يجب إدخال مبلغ GCO موجب للخصم');
+      await db.transaction(async (tx) => {
+        const gco = await getGcoCoin(tx);
+        await executeLedgerTx(tx, {
+          txType: 'admin_debit_gco',
+          initiatorUserId: req.authUser!.id,
+          coinId: gco.id,
+          referenceType: 'user',
+          referenceId: String(targetUserId),
+          description: `خصم إداري معتمد (${formatUnits(amountUnits, 2)} GCO)`,
+          postings: [
+            {
+              accountType: 'user_wallet',
+              userId: targetUserId,
+              coinId: gco.id,
+              direction: 'debit',
+              amountUnits,
+              sourceLabel: 'admin_gco_debit',
+            },
+            {
+              accountType: 'system_issuance',
+              coinId: gco.id,
+              direction: 'credit',
+              amountUnits,
+              sourceLabel: 'admin_gco_reclaim',
+            },
+          ],
+        });
+      });
+      await recordAndDispatchNotifications([
+        {
+          userId: targetUserId,
+          targetRole: 'user',
+          category: 'transfer',
+          title: `تم خصم ${formatUnits(amountUnits, 2)} GCO من محفظتك`,
+          body: 'تم تنفيذ تسوية خصم إدارية من رصيد GCO المتاح.',
+        },
+      ]);
+      emitToUser(targetUserId, 'wallet:updated', { adminDebit: true });
     } else {
-      return res.status(400).json({ error: 'Invalid user admin action' });
+      return res.status(400).json({ error: 'إجراء إداري غير صالح' });
     }
 
     await db.insert(auditLogs).values({
@@ -229,46 +418,211 @@ adminRouter.post('/users/:id/action', async (req: AuthedRequest, res) => {
       action: `ADMIN_USER_${String(action).toUpperCase()}`,
       targetType: 'user',
       targetId: String(targetUserId),
-      detailsJson: JSON.stringify({ role, creditGcoAmount }),
+      detailsJson: JSON.stringify({ role, membershipTier, creditGcoAmount, debitGcoAmount }),
     });
 
     res.json({ ok: true });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Action failed' });
+    res.status(400).json({ error: err.message || 'فشل تنفيذ الإجراء' });
   }
 });
 
 adminRouter.post('/coins/:id/action', async (req: AuthedRequest, res) => {
-  const coinId = Number(req.params.id);
-  const { action, name, description } = req.body ?? {};
-  const [coin] = await db.select().from(coins).where(eq(coins.id, coinId));
-  if (!coin) return res.status(404).json({ error: 'Coin not found' });
+  try {
+    const coinId = Number(req.params.id);
+    const {
+      action,
+      name,
+      description,
+      priceGco,
+      logoUrl,
+      telegramUrl,
+      twitterUrl,
+      websiteUrl,
+    } = req.body ?? {};
 
-  if (action === 'toggle_featured') {
-    await db.update(coins).set({ isFeatured: !coin.isFeatured }).where(eq(coins.id, coinId));
-  } else if (action === 'toggle_suspend') {
-    if (coin.isNative) return res.status(400).json({ error: 'Cannot suspend native GCO' });
-    await db
-      .update(coins)
-      .set({ tradingSuspended: !coin.tradingSuspended })
-      .where(eq(coins.id, coinId));
-  } else if (action === 'update_info') {
-    await db
-      .update(coins)
-      .set({
-        ...(name ? { name: String(name) } : {}),
-        ...(description !== undefined ? { description: String(description) } : {}),
-      })
-      .where(eq(coins.id, coinId));
+    const [coin] = await db.select().from(coins).where(eq(coins.id, coinId));
+    if (!coin) return res.status(404).json({ error: 'العملة غير موجودة' });
+
+    if (action === 'toggle_verified') {
+      if (coin.isNative) {
+        return res.status(400).json({ error: 'العملة الأساسية GCO موثقة دائماً' });
+      }
+      const nextVerified = !coin.isVerified;
+      await db.update(coins).set({ isVerified: nextVerified }).where(eq(coins.id, coinId));
+
+      if (coin.creatorUserId) {
+        await recordAndDispatchNotifications([
+          {
+            userId: coin.creatorUserId,
+            targetRole: 'user',
+            category: 'system',
+            title: nextVerified
+              ? `تم توثيق عملتك (${coin.symbol}) رسمياً`
+              : `تمت إزالة شارة التوثيق عن (${coin.symbol})`,
+            body: nextVerified
+              ? `حصلت عملة ${coin.name} (${coin.symbol}) على شارة التحقق الرسمية من إدارة المنصة.`
+              : `تم تحديث حالة التوثيق الرسمية لعملة ${coin.name} (${coin.symbol}).`,
+            metadata: { coinId: coin.id, symbol: coin.symbol, isVerified: nextVerified },
+          },
+        ]);
+        emitToUser(coin.creatorUserId, 'wallet:updated', { coinVerified: coin.symbol });
+      }
+    } else if (action === 'toggle_featured') {
+      await db.update(coins).set({ isFeatured: !coin.isFeatured }).where(eq(coins.id, coinId));
+    } else if (action === 'toggle_suspend') {
+      if (coin.isNative) return res.status(400).json({ error: 'لا يمكن إيقاف العملة الأساسية GCO' });
+      await db
+        .update(coins)
+        .set({ tradingSuspended: !coin.tradingSuspended })
+        .where(eq(coins.id, coinId));
+    } else if (action === 'update_info') {
+      const updates: Record<string, any> = {};
+      if (name !== undefined && String(name).trim()) updates.name = String(name).trim();
+      if (description !== undefined) updates.description = String(description).trim();
+      if (logoUrl !== undefined) updates.logoUrl = String(logoUrl).trim() || null;
+      if (telegramUrl !== undefined) updates.telegramUrl = String(telegramUrl).trim() || null;
+      if (twitterUrl !== undefined) updates.twitterUrl = String(twitterUrl).trim() || null;
+      if (websiteUrl !== undefined) updates.websiteUrl = String(websiteUrl).trim() || null;
+      if (priceGco !== undefined && !coin.isNative) {
+        const parsed = parseUnits(priceGco);
+        if (parsed <= 0n) throw new Error('يجب أن يكون سعر العملة أكبر من صفر');
+        updates.priceGco = formatUnits(parsed);
+      }
+      if (Object.keys(updates).length > 0) {
+        await db.update(coins).set(updates).where(eq(coins.id, coinId));
+      }
+    } else {
+      return res.status(400).json({ error: 'إجراء عملة غير صالح' });
+    }
+
+    await db.insert(auditLogs).values({
+      actorUserId: req.authUser!.id,
+      action: `ADMIN_COIN_${String(action).toUpperCase()}`,
+      targetType: 'coin',
+      targetId: String(coinId),
+      detailsJson: JSON.stringify(req.body ?? {}),
+    });
+
+    res.json({ ok: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'فشل تحديث بيانات العملة' });
   }
+});
 
-  await db.insert(auditLogs).values({
-    actorUserId: req.authUser!.id,
-    action: `ADMIN_COIN_${String(action).toUpperCase()}`,
-    targetType: 'coin',
-    targetId: String(coinId),
-  });
-  res.json({ ok: true });
+// Projects Governance
+adminRouter.post('/projects/:id/action', async (req: AuthedRequest, res) => {
+  try {
+    const projectId = Number(req.params.id);
+    const { status } = req.body ?? {};
+    if (!['active', 'funded', 'completed', 'suspended'].includes(status)) {
+      return res.status(400).json({ error: 'حالة المشروع غير صالحة' });
+    }
+    const [updated] = await db
+      .update(projects)
+      .set({ status })
+      .where(eq(projects.id, projectId))
+      .returning();
+    if (!updated) return res.status(404).json({ error: 'المشروع غير موجود' });
+
+    await db.insert(auditLogs).values({
+      actorUserId: req.authUser!.id,
+      action: 'ADMIN_PROJECT_STATUS',
+      targetType: 'project',
+      targetId: String(projectId),
+      detailsJson: JSON.stringify({ status }),
+    });
+    res.json({ project: updated });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'فشل تحديث حالة المشروع' });
+  }
+});
+
+// P2P / OTC Ads Governance
+adminRouter.post('/p2p-ads/:id/action', async (req: AuthedRequest, res) => {
+  try {
+    const adId = Number(req.params.id);
+    const { action } = req.body ?? {};
+    const [ad] = await db.select().from(p2pAds).where(eq(p2pAds.id, adId));
+    if (!ad) return res.status(404).json({ error: 'الإعلان غير موجود' });
+
+    if (action === 'toggle_active') {
+      await db.update(p2pAds).set({ isActive: !ad.isActive }).where(eq(p2pAds.id, adId));
+    } else if (action === 'delete') {
+      const linked = await db.select({ id: p2pTrades.id }).from(p2pTrades).where(eq(p2pTrades.adId, adId)).limit(1);
+      if (linked.length > 0) {
+        await db.update(p2pAds).set({ isActive: false }).where(eq(p2pAds.id, adId));
+      } else {
+        await db.delete(p2pAds).where(eq(p2pAds.id, adId));
+      }
+    } else {
+      return res.status(400).json({ error: 'إجراء إعلان غير صالح' });
+    }
+
+    await db.insert(auditLogs).values({
+      actorUserId: req.authUser!.id,
+      action: `ADMIN_P2P_AD_${String(action).toUpperCase()}`,
+      targetType: 'p2p_ad',
+      targetId: String(adId),
+    });
+    res.json({ ok: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'فشل تعديل الإعلان' });
+  }
+});
+
+// Earn Products Governance
+adminRouter.post('/earn', async (req: AuthedRequest, res) => {
+  try {
+    const { title, type, durationDays, aprPct, minAmount, rewardBudgetRemaining, coinId } =
+      req.body ?? {};
+    if (!String(title || '').trim()) {
+      return res.status(400).json({ error: 'عنوان خطة الادخار مطلوب' });
+    }
+    const gco = await getGcoCoin();
+    const [rewardsTr] = await db
+      .select()
+      .from(treasuries)
+      .where(eq(treasuries.treasuryCode, 'TR-GCO-REWARDS'))
+      .limit(1);
+
+    const targetCoinId = Number(coinId) || gco.id;
+    const [created] = await db
+      .insert(earnProducts)
+      .values({
+        title: String(title).trim(),
+        coinId: targetCoinId,
+        rewardCoinId: gco.id,
+        type: ['flexible', 'fixed', 'launchpool'].includes(type) ? type : 'flexible',
+        durationDays: Math.max(0, Number(durationDays || 0)),
+        aprPct: formatUnits(parseUnits(aprPct || '5'), 4),
+        minAmount: formatUnits(parseUnits(minAmount || '10')),
+        rewardBudgetRemaining: formatUnits(parseUnits(rewardBudgetRemaining || '10000')),
+        rewardSourceTreasuryId: rewardsTr?.id ?? null,
+        isActive: true,
+      })
+      .returning();
+
+    res.status(201).json({ product: created });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'فشل إنشاء خطة الادخار' });
+  }
+});
+
+adminRouter.post('/earn/:id/toggle', async (req: AuthedRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [prod] = await db.select().from(earnProducts).where(eq(earnProducts.id, id));
+    if (!prod) return res.status(404).json({ error: 'الخطة غير موجودة' });
+    const [updated] = await db
+      .update(earnProducts)
+      .set({ isActive: !prod.isActive })
+      .where(eq(earnProducts.id, id))
+      .returning();
+    res.json({ product: updated });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'فشل تحديث خطة الادخار' });
+  }
 });
 
 adminRouter.post('/deposits-withdrawals/:id/review', async (req: AuthedRequest, res) => {
@@ -282,7 +636,7 @@ adminRouter.post('/deposits-withdrawals/:id/review', async (req: AuthedRequest, 
     });
     res.json({ request: updated });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Review failed' });
+    res.status(400).json({ error: err.message || 'فشلت مراجعة الطلب' });
   }
 });
 
@@ -304,7 +658,7 @@ adminRouter.post('/p2p/:id/resolve', async (req: AuthedRequest, res) => {
     });
     res.json({ trade: updated });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Dispute resolution failed' });
+    res.status(400).json({ error: err.message || 'فشلت تسوية النزاع' });
   }
 });
 
@@ -321,11 +675,11 @@ adminRouter.post('/mini-apps/:id/review', async (req: AuthedRequest, res) => {
 adminRouter.post('/treasuries/transfer', async (req: AuthedRequest, res) => {
   try {
     if (req.authUser!.role !== 'super_admin' && req.authUser!.role !== 'admin') {
-      return res.status(403).json({ error: 'Strict admin privilege required for treasury transfer' });
+      return res.status(403).json({ error: 'صلاحيات مسؤول عليا مطلوبة للتحويل بين الخزائن' });
     }
     const { fromTreasuryId, toTreasuryId, amount, reason } = req.body ?? {};
     const amountUnits = parseUnits(amount);
-    if (amountUnits <= 0n) throw new Error('Amount must be positive');
+    if (amountUnits <= 0n) throw new Error('يجب أن يكون المبلغ موجباً');
 
     const txResult = await db.transaction(async (tx) => {
       const [fromTr] = await tx
@@ -336,16 +690,16 @@ adminRouter.post('/treasuries/transfer', async (req: AuthedRequest, res) => {
         .select()
         .from(treasuries)
         .where(eq(treasuries.id, Number(toTreasuryId)));
-      if (!fromTr || !toTr) throw new Error('Treasury not found');
+      if (!fromTr || !toTr) throw new Error('الخزينة غير موجودة');
       if (fromTr.balanceCoinId !== toTr.balanceCoinId) {
-        throw new Error('Treasuries must hold the same settlement currency');
+        throw new Error('يجب أن تحمل الخزينتان نفس عملة التسوية');
       }
 
       const ledgerRes = await executeLedgerTx(tx, {
         txType: 'admin_treasury_transfer',
         initiatorUserId: req.authUser!.id,
         coinId: fromTr.balanceCoinId,
-        description: String(reason || `Treasury transfer ${fromTr.treasuryCode} -> ${toTr.treasuryCode}`),
+        description: String(reason || `تحويل خزينة ${fromTr.treasuryCode} -> ${toTr.treasuryCode}`),
         postings: [
           {
             accountType: 'treasury',
@@ -379,29 +733,28 @@ adminRouter.post('/treasuries/transfer', async (req: AuthedRequest, res) => {
 
     res.json({ transaction: txResult });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Treasury transfer failed' });
+    res.status(400).json({ error: err.message || 'فشل التحويل بين الخزائن' });
   }
 });
 
 adminRouter.post('/ledger/:txId/reverse', async (req: AuthedRequest, res) => {
   try {
     const txId = Number(req.params.txId);
-    const reason = String(req.body?.reason || 'Administrative Ledger Correction');
+    const reason = String(req.body?.reason || 'تصحيح إداري لدفتر الأستاذ');
 
     const reversal = await db.transaction(async (tx) => {
       const [origTx] = await tx
         .select()
         .from(ledgerTransactions)
         .where(eq(ledgerTransactions.id, txId));
-      if (!origTx) throw new Error('Original transaction not found');
+      if (!origTx) throw new Error('المعاملة الأصلية غير موجودة');
 
       const entries = await tx
         .select()
         .from(ledgerEntries)
         .where(eq(ledgerEntries.transactionId, origTx.id));
-      if (entries.length === 0) throw new Error('No ledger entries to reverse');
+      if (entries.length === 0) throw new Error('لا توجد قيود لعكسها');
 
-      // Flip debit <-> credit while keeping wallets/treasuries & buckets identical
       const reversePostings = await Promise.all(
         entries.map(async (e) => {
           let userId: number | undefined;
@@ -432,7 +785,7 @@ adminRouter.post('/ledger/:txId/reverse', async (req: AuthedRequest, res) => {
         idempotencyKey: `REV:${origTx.id}`,
         referenceType: 'ledger_transaction',
         referenceId: String(origTx.id),
-        description: `Reversal of ${origTx.txRef}: ${reason}`,
+        description: `عكس قيد ${origTx.txRef}: ${reason}`,
         postings: reversePostings,
       });
 
@@ -449,7 +802,7 @@ adminRouter.post('/ledger/:txId/reverse', async (req: AuthedRequest, res) => {
 
     res.json({ reversalTransaction: reversal });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Ledger reversal failed' });
+    res.status(400).json({ error: err.message || 'فشل عكس القيد' });
   }
 });
 
@@ -480,7 +833,7 @@ adminRouter.post('/support/tickets/:id/reply', async (req: AuthedRequest, res) =
 adminRouter.post('/learn', async (req: AuthedRequest, res) => {
   try {
     const { category, title, summary, content } = req.body ?? {};
-    if (!title || !content) return res.status(400).json({ error: 'Title and content required' });
+    if (!title || !content) return res.status(400).json({ error: 'العنوان والمحتوى مطلوبان' });
     const [created] = await db
       .insert(learnArticles)
       .values({
@@ -494,7 +847,7 @@ adminRouter.post('/learn', async (req: AuthedRequest, res) => {
       .returning();
     res.status(201).json({ article: created });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Failed to publish article' });
+    res.status(400).json({ error: err.message || 'فشل نشر المقال' });
   }
 });
 
@@ -511,9 +864,9 @@ adminRouter.post('/referrals/:userId/decide', async (req: AuthedRequest, res) =>
 
     await db.transaction(async (tx) => {
       const [invited] = await tx.select().from(users).where(eq(users.id, invitedUserId));
-      if (!invited || !invited.referredByUserId) throw new Error('Referral record not found');
+      if (!invited || !invited.referredByUserId) throw new Error('سجل الإحالة غير موجود');
       if (invited.referralRewardStatus !== 'pending') {
-        throw new Error('Referral reward already processed');
+        throw new Error('تمت معالجة مكافأة هذه الإحالة مسبقاً');
       }
 
       if (decision === 'approved') {
@@ -523,14 +876,14 @@ adminRouter.post('/referrals/:userId/decide', async (req: AuthedRequest, res) =>
           .from(treasuries)
           .where(eq(treasuries.treasuryCode, 'TR-GCO-REWARDS'))
           .limit(1);
-        if (!rewardsTr) throw new Error('Rewards pool treasury missing');
+        if (!rewardsTr) throw new Error('خزينة مكافآت المنظومة مفقودة');
 
         await executeLedgerTx(tx, {
           txType: 'referral_reward',
           initiatorUserId: req.authUser!.id,
           coinId: gco.id,
           idempotencyKey: `REF_APPROVED:${invited.id}`,
-          description: `Approved 2 GCO referral reward for inviting @${invited.username}`,
+          description: `اعتماد مكافأة إحالة 2 GCO لدعوة @${invited.username}`,
           postings: [
             {
               accountType: 'treasury',
@@ -560,6 +913,6 @@ adminRouter.post('/referrals/:userId/decide', async (req: AuthedRequest, res) =>
 
     res.json({ ok: true, decision });
   } catch (err: any) {
-    res.status(400).json({ error: err.message || 'Referral decision failed' });
+    res.status(400).json({ error: err.message || 'فشل اعتماد قرار الإحالة' });
   }
 });

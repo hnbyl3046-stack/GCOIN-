@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bell,
-  Code2,
   Copy,
   Download,
   ExternalLink,
@@ -12,11 +11,12 @@ import {
   MessageSquare,
   Plus,
   Printer,
-  Send,
   ShieldAlert,
   Smartphone,
   Trash2,
   Unlock,
+  Volume2,
+  VolumeX,
   Webhook,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
@@ -25,11 +25,11 @@ import {
   EmptyStateCard,
   formatTimeAgo,
   SubPageHeader,
+  translateStatusAr,
 } from '../ui/PagePrimitives.tsx';
 
 export const NotificationsView: React.FC = () => {
-  const { lang, apiFetch, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, wsTick, soundEnabled, toggleSound, testNotificationSound } = useApp();
 
   const [items, setItems] = useState<any[]>([]);
   const [cat, setCat] = useState<'all' | 'finance' | 'trade' | 'market' | 'system'>('all');
@@ -66,26 +66,47 @@ export const NotificationsView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الإشعارات' : 'Notifications'}
-        subtitle={isAr ? 'تنبيهات المعاملات والأسعار والنظام' : 'Transactions, alerts & system'}
+        title="الإشعارات"
+        subtitle="تنبيهات المعاملات والأسعار والنظام"
         action={
-          <button
-            type="button"
-            onClick={markAllRead}
-            className="gc-btn-gold-soft px-3.5 py-2 text-xs"
-          >
-            {isAr ? 'قراءة الكل' : 'Mark Read'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleSound}
+              title={soundEnabled ? 'كتم الصوت' : 'تفعيل الصوت'}
+              className={`w-9 h-9 rounded-full flex items-center justify-center ${
+                soundEnabled
+                  ? 'bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300'
+                  : 'bg-[#F1F3F5] dark:bg-slate-800 text-[#6B7280]'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={testNotificationSound}
+              className="gc-btn-gold-soft px-3 py-2 text-xs"
+            >
+              تجربة
+            </button>
+            <button
+              type="button"
+              onClick={markAllRead}
+              className="gc-btn-gold-soft px-3.5 py-2 text-xs"
+            >
+              قراءة الكل
+            </button>
+          </div>
         }
       />
 
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {[
-          { id: 'all', ar: 'الكل', en: 'All' },
-          { id: 'finance', ar: 'مالية', en: 'Finance' },
-          { id: 'trade', ar: 'تداول', en: 'Trading' },
-          { id: 'market', ar: 'أسواق', en: 'Markets' },
-          { id: 'system', ar: 'النظام', en: 'System' },
+          { id: 'all', ar: 'الكل' },
+          { id: 'finance', ar: 'مالية' },
+          { id: 'trade', ar: 'تداول' },
+          { id: 'market', ar: 'أسواق' },
+          { id: 'system', ar: 'النظام' },
         ].map((c) => (
           <button
             key={c.id}
@@ -97,16 +118,13 @@ export const NotificationsView: React.FC = () => {
                 : 'bg-white dark:bg-[#131A26] border border-[#ECEEF2] dark:border-slate-800 text-[#6B7280]'
             }`}
           >
-            {isAr ? c.ar : c.en}
+            {c.ar}
           </button>
         ))}
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyStateCard
-          icon={<Bell className="w-7 h-7" />}
-          title={isAr ? 'لا توجد إشعارات' : 'No notifications'}
-        />
+        <EmptyStateCard icon={<Bell className="w-7 h-7" />} title="لا توجد إشعارات" />
       ) : (
         <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800 overflow-hidden">
           {filtered.map((n) => (
@@ -120,11 +138,12 @@ export const NotificationsView: React.FC = () => {
               <div className="min-w-0">
                 <p className="text-sm font-extrabold text-[#111827] dark:text-white">{n.title}</p>
                 <p className="text-xs text-[#6B7280] mt-0.5 leading-relaxed">{n.body}</p>
-                <p className="text-[11px] text-[#9CA3AF] mt-1">{formatTimeAgo(n.createdAt, lang)}</p>
+                <p className="text-[11px] text-[#9CA3AF] mt-1">{formatTimeAgo(n.createdAt)}</p>
               </div>
               <button
                 type="button"
                 onClick={(e) => dismissItem(n.id, e)}
+                aria-label="حذف الإشعار"
                 className="p-2 rounded-full text-slate-400 hover:text-red-500 shrink-0"
               >
                 <Trash2 className="w-4 h-4" />
@@ -138,8 +157,7 @@ export const NotificationsView: React.FC = () => {
 };
 
 export const SupportView: React.FC = () => {
-  const { lang, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [tickets, setTickets] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
@@ -182,7 +200,7 @@ export const SupportView: React.FC = () => {
       setSubject('');
       setMessage('');
       setCreateOpen(false);
-      pushToast(isAr ? 'تم فتح تذكرة الدعم' : 'Support ticket opened', undefined, 'success');
+      pushToast('تم فتح تذكرة الدعم', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -207,8 +225,8 @@ export const SupportView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الدعم الفني' : 'Support'}
-        subtitle={isAr ? 'تذاكر الدعم وقنوات Telegram الرسمية' : 'Tickets & official Telegram'}
+        title="الدعم الفني"
+        subtitle="تذاكر الدعم وقنوات تيليجرام الرسمية"
         action={
           <button
             type="button"
@@ -216,7 +234,7 @@ export const SupportView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'تذكرة' : 'Ticket'}</span>
+            <span>تذكرة</span>
           </button>
         }
       />
@@ -233,7 +251,7 @@ export const SupportView: React.FC = () => {
           </div>
           <div>
             <p className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {isAr ? 'الدعم المباشر عبر Telegram' : 'Live Telegram Support'}
+              الدعم المباشر عبر تيليجرام
             </p>
             <p className="text-xs text-[#6B7280]">{pubInfo.supportUrl}</p>
           </div>
@@ -247,22 +265,19 @@ export const SupportView: React.FC = () => {
           onClick={() => setFilter('open')}
           className={`min-h-[38px] text-xs ${filter === 'open' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'مفتوحة' : 'Open'}
+          مفتوحة
         </button>
         <button
           type="button"
           onClick={() => setFilter('closed')}
           className={`min-h-[38px] text-xs ${filter === 'closed' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'مغلقة' : 'Closed'}
+          مغلقة
         </button>
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyStateCard
-          icon={<MessageSquare className="w-7 h-7" />}
-          title={isAr ? 'لا توجد تذاكر في هذا القسم' : 'No tickets here'}
-        />
+        <EmptyStateCard icon={<MessageSquare className="w-7 h-7" />} title="لا توجد تذاكر في هذا القسم" />
       ) : (
         <div className="space-y-4">
           {filtered.map((tk) => {
@@ -283,7 +298,7 @@ export const SupportView: React.FC = () => {
                           : 'bg-[#F8F9FB] dark:bg-slate-900'
                       }`}
                     >
-                      <span className="font-bold me-1">{m.isStaff ? (isAr ? 'الدعم:' : 'Staff:') : isAr ? 'أنت:' : 'You:'}</span>
+                      <span className="font-bold me-1">{m.isStaff ? 'الدعم:' : 'أنت:'}</span>
                       {m.message}
                     </div>
                   ))}
@@ -292,7 +307,7 @@ export const SupportView: React.FC = () => {
                   <input
                     value={replyByTicket[tk.id] || ''}
                     onChange={(e) => setReplyByTicket((prev) => ({ ...prev, [tk.id]: e.target.value }))}
-                    placeholder={isAr ? 'أضف رداً...' : 'Add reply...'}
+                    placeholder="أضف رداً..."
                     className="gc-input flex-1"
                   />
                   <button
@@ -300,7 +315,7 @@ export const SupportView: React.FC = () => {
                     onClick={() => sendReply(tk.id)}
                     className="px-4 gc-btn-gold text-xs"
                   >
-                    {isAr ? 'إرسال' : 'Send'}
+                    إرسال
                   </button>
                 </div>
               </div>
@@ -312,32 +327,32 @@ export const SupportView: React.FC = () => {
       <BottomSheet
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={isAr ? 'فتح تذكرة دعم جديدة' : 'New Support Ticket'}
+        title="فتح تذكرة دعم جديدة"
       >
         <form onSubmit={createTicket} className="space-y-3.5">
           <input
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            placeholder={isAr ? 'عنوان التذكرة' : 'Subject'}
+            placeholder="عنوان التذكرة"
             required
             className="gc-input"
           />
           <select value={category} onChange={(e) => setCategory(e.target.value)} className="gc-input">
-            <option value="general">{isAr ? 'استفسار عام' : 'General'}</option>
-            <option value="finance">{isAr ? 'الإيداع والسحب' : 'Finance'}</option>
-            <option value="p2p">{isAr ? 'نزاع P2P' : 'P2P'}</option>
-            <option value="security">{isAr ? 'أمان الحساب' : 'Security'}</option>
+            <option value="general">استفسار عام</option>
+            <option value="finance">الإيداع والسحب</option>
+            <option value="p2p">نزاع التداول المباشر</option>
+            <option value="security">أمان الحساب</option>
           </select>
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={3}
             required
-            placeholder={isAr ? 'تفاصيل الطلب...' : 'Details...'}
+            placeholder="تفاصيل الطلب..."
             className="gc-input py-3"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'إرسال التذكرة' : 'Submit Ticket'}
+            إرسال التذكرة
           </button>
         </form>
       </BottomSheet>
@@ -346,8 +361,7 @@ export const SupportView: React.FC = () => {
 };
 
 export const SecurityView: React.FC = () => {
-  const { user, lang, apiFetch, pushToast, refreshUser, logout } = useApp();
-  const isAr = lang === 'ar';
+  const { user, apiFetch, pushToast, refreshUser, logout } = useApp();
 
   const [meData, setMeData] = useState<{
     sessions: any[];
@@ -379,7 +393,11 @@ export const SecurityView: React.FC = () => {
       });
       await refreshUser();
       load();
-      pushToast(res.twoFactorEnabled ? (isAr ? 'تم تفعيل 2FA' : '2FA Enabled') : isAr ? 'تم إيقاف 2FA' : '2FA Disabled', undefined, 'success');
+      pushToast(
+        res.twoFactorEnabled ? 'تم تفعيل التحقق بخطوتين' : 'تم إيقاف التحقق بخطوتين',
+        undefined,
+        'success'
+      );
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
     }
@@ -393,7 +411,11 @@ export const SecurityView: React.FC = () => {
       });
       await refreshUser();
       load();
-      pushToast(res.walletLocked ? (isAr ? 'تم قفل المحفظة' : 'Wallet Locked') : isAr ? 'تم فتح المحفظة' : 'Wallet Unlocked', undefined, 'info');
+      pushToast(
+        res.walletLocked ? 'تم قفل المحفظة' : 'تم فتح المحفظة',
+        undefined,
+        'info'
+      );
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
     }
@@ -412,18 +434,16 @@ export const SecurityView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'مركز الأمان' : 'Security Center'}
-        subtitle={`UID: ${user?.uid} · @${user?.username}`}
+        title="مركز الأمان"
+        subtitle={`المعرّف: ${user?.uid} · @${user?.username}`}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="gc-card p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-bold text-[#111827] dark:text-white">
-              {isAr ? 'التحقق بخطوتين (2FA)' : '2FA'}
-            </p>
+            <p className="text-sm font-bold text-[#111827] dark:text-white">التحقق بخطوتين</p>
             <p className="text-xs text-[#6B7280]">
-              {user?.twoFactorEnabled ? (isAr ? 'مفعل' : 'Active') : isAr ? 'معطل' : 'Disabled'}
+              {user?.twoFactorEnabled ? 'مفعّل' : 'معطّل'}
             </p>
           </div>
           <button
@@ -433,17 +453,15 @@ export const SecurityView: React.FC = () => {
               user?.twoFactorEnabled ? 'bg-[#10B981] text-white' : 'bg-[#F1F3F5] dark:bg-slate-800'
             }`}
           >
-            {user?.twoFactorEnabled ? (isAr ? 'إيقاف' : 'Disable') : isAr ? 'تفعيل' : 'Enable'}
+            {user?.twoFactorEnabled ? 'إيقاف' : 'تفعيل'}
           </button>
         </div>
 
         <div className="gc-card p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-bold text-[#111827] dark:text-white">
-              {isAr ? 'قفل المحفظة' : 'Wallet Lock'}
-            </p>
+            <p className="text-sm font-bold text-[#111827] dark:text-white">قفل المحفظة</p>
             <p className="text-xs text-[#6B7280]">
-              {user?.walletLocked ? (isAr ? 'مقفلة' : 'Locked') : isAr ? 'مفتوحة' : 'Unlocked'}
+              {user?.walletLocked ? 'مقفلة' : 'مفتوحة'}
             </p>
           </div>
           <button
@@ -454,15 +472,13 @@ export const SecurityView: React.FC = () => {
             }`}
           >
             {user?.walletLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-            <span>{user?.walletLocked ? (isAr ? 'فتح' : 'Unlock') : isAr ? 'قفل' : 'Lock'}</span>
+            <span>{user?.walletLocked ? 'فتح' : 'قفل'}</span>
           </button>
         </div>
 
         <div className="gc-card p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-bold text-[#111827] dark:text-white">
-              {isAr ? 'الجلسات النشطة' : 'Sessions'}
-            </p>
+            <p className="text-sm font-bold text-[#111827] dark:text-white">الجلسات النشطة</p>
             <p className="text-xs text-[#6B7280]">{meData.sessions.length}</p>
           </div>
           <button
@@ -471,7 +487,7 @@ export const SecurityView: React.FC = () => {
             className="min-h-[38px] px-3.5 rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 text-xs font-bold flex items-center gap-1"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>{isAr ? 'إنهاء الكل' : 'Revoke All'}</span>
+            <span>إنهاء الكل</span>
           </button>
         </div>
       </div>
@@ -480,9 +496,7 @@ export const SecurityView: React.FC = () => {
         <div className="gc-card p-5 space-y-3">
           <div className="flex items-center gap-2">
             <Smartphone className="w-4 h-4 text-[#9A7209]" />
-            <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {isAr ? 'الأجهزة النشطة' : 'Active Devices'}
-            </h3>
+            <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">الأجهزة النشطة</h3>
           </div>
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
             {meData.sessions.map((s) => (
@@ -490,7 +504,7 @@ export const SecurityView: React.FC = () => {
                 <div>
                   <p className="font-bold text-[#111827] dark:text-white">{s.deviceName}</p>
                   <p className="font-mono-num text-[#6B7280]">
-                    {s.ipAddress || 'local'} · {new Date(s.lastActiveAt).toLocaleString()}
+                    {s.ipAddress || 'محلي'} · {new Date(s.lastActiveAt).toLocaleString('ar-SA')}
                   </p>
                 </div>
                 {s.id !== meData.currentSessionId && (
@@ -499,7 +513,7 @@ export const SecurityView: React.FC = () => {
                     onClick={() => revokeSession(s.id)}
                     className="text-red-500 font-bold"
                   >
-                    {isAr ? 'إخراج' : 'Revoke'}
+                    إخراج
                   </button>
                 )}
               </div>
@@ -511,7 +525,7 @@ export const SecurityView: React.FC = () => {
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-[#9A7209]" />
             <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {isAr ? 'سجل الدخول والتنبيهات' : 'Login Logs & Alerts'}
+              سجل الدخول والتنبيهات
             </h3>
           </div>
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800 max-h-64 overflow-y-auto">
@@ -523,8 +537,12 @@ export const SecurityView: React.FC = () => {
             ))}
             {meData.loginLogs.slice(0, 8).map((l) => (
               <div key={l.id} className="py-2 flex justify-between text-xs">
-                <span>{l.identifier} · {l.status}</span>
-                <span className="font-mono-num text-[#6B7280]">{new Date(l.createdAt).toLocaleString()}</span>
+                <span>
+                  {l.identifier} · {translateStatusAr(l.status)}
+                </span>
+                <span className="font-mono-num text-[#6B7280]">
+                  {new Date(l.createdAt).toLocaleString('ar-SA')}
+                </span>
               </div>
             ))}
           </div>
@@ -535,15 +553,14 @@ export const SecurityView: React.FC = () => {
 };
 
 export const DeveloperView: React.FC = () => {
-  const { lang, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [data, setData] = useState<{ keys: any[]; webhooks: any[]; usageLogs: any[] }>({
     keys: [],
     webhooks: [],
     usageLogs: [],
   });
-  const [keyName, setKeyName] = useState('Trading Bot Key');
+  const [keyName, setKeyName] = useState('مفتاح التداول الآلي');
   const [permissions, setPermissions] = useState<'read' | 'read_write'>('read');
   const [isSandbox, setIsSandbox] = useState(true);
   const [rawSecretShown, setRawSecretShown] = useState<string | null>(null);
@@ -568,7 +585,7 @@ export const DeveloperView: React.FC = () => {
         body: JSON.stringify({ name: keyName, permissions, isSandbox }),
       });
       setRawSecretShown(res.rawSecret);
-      pushToast(isAr ? 'تم إنشاء مفتاح API' : 'API Key Created', undefined, 'success');
+      pushToast('تم إنشاء مفتاح الواجهة البرمجية', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -588,7 +605,7 @@ export const DeveloperView: React.FC = () => {
         body: JSON.stringify({ url: webhookUrl, events: ['transfer.completed', 'trade.matched'] }),
       });
       setWebhookUrl('');
-      pushToast(isAr ? 'تم تسجيل Webhook' : 'Webhook saved', undefined, 'success');
+      pushToast('تم تسجيل رابط التنبيهات البرمجي', undefined, 'success');
       load();
     } catch (err: any) {
       pushToast(err.message, undefined, 'error');
@@ -607,8 +624,8 @@ export const DeveloperView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'بوابة المطورين' : 'Developer Portal'}
-        subtitle={isAr ? 'مفاتيح API، Webhooks وبيئة الاختبار Sandbox' : 'API Keys & Webhooks'}
+        title="بوابة المطورين"
+        subtitle="مفاتيح الربط البرمجي والإشعارات الفورية وبيئة الاختبار"
       />
 
       {rawSecretShown && (
@@ -620,8 +637,9 @@ export const DeveloperView: React.FC = () => {
             type="button"
             onClick={() => {
               navigator.clipboard?.writeText(rawSecretShown);
-              pushToast(isAr ? 'تم النسخ' : 'Copied', undefined, 'success');
+              pushToast('تم النسخ', undefined, 'success');
             }}
+            aria-label="نسخ المفتاح"
             className="px-3 py-1.5 gc-btn-gold text-xs shrink-0"
           >
             <Copy className="w-3.5 h-3.5" />
@@ -634,7 +652,7 @@ export const DeveloperView: React.FC = () => {
           <div className="flex items-center gap-2">
             <Key className="w-4 h-4 text-[#9A7209]" />
             <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {isAr ? 'إصدار مفتاح API' : 'Generate API Key'}
+              إصدار مفتاح ربط برمجي
             </h3>
           </div>
           <input value={keyName} onChange={(e) => setKeyName(e.target.value)} className="gc-input" />
@@ -644,16 +662,20 @@ export const DeveloperView: React.FC = () => {
               onChange={(e) => setPermissions(e.target.value as any)}
               className="gc-input"
             >
-              <option value="read">Read Only</option>
-              <option value="read_write">Read & Write</option>
+              <option value="read">قراءة فقط</option>
+              <option value="read_write">قراءة وكتابة</option>
             </select>
             <label className="gc-input flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={isSandbox} onChange={(e) => setIsSandbox(e.target.checked)} />
-              <span>Sandbox</span>
+              <input
+                type="checkbox"
+                checked={isSandbox}
+                onChange={(e) => setIsSandbox(e.target.checked)}
+              />
+              <span>بيئة تجريبية</span>
             </label>
           </div>
           <button type="submit" className="w-full min-h-[46px] gc-btn-gold text-xs">
-            {isAr ? 'إنشاء المفتاح' : 'Create Key'}
+            إنشاء المفتاح
           </button>
         </form>
 
@@ -661,7 +683,7 @@ export const DeveloperView: React.FC = () => {
           <div className="flex items-center gap-2">
             <Webhook className="w-4 h-4 text-sky-500" />
             <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {isAr ? 'إضافة Webhook' : 'Register Webhook'}
+              إضافة رابط تنبيهات برمجي
             </h3>
           </div>
           <input
@@ -672,22 +694,25 @@ export const DeveloperView: React.FC = () => {
             className="gc-input font-mono-num"
           />
           <button type="submit" className="w-full min-h-[46px] gc-btn-gold-soft text-xs">
-            {isAr ? 'حفظ Webhook' : 'Save Webhook'}
+            حفظ الرابط
           </button>
         </form>
       </div>
 
       <div className="gc-card p-5 space-y-3">
-        <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-          {isAr ? 'المفاتيح المسجلة' : 'API Keys'}
-        </h3>
+        <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">المفاتيح المسجلة</h3>
         {data.keys.map((k) => (
-          <div key={k.id} className="py-2.5 flex items-center justify-between gap-2 text-xs border-b border-[#ECEEF2] dark:border-slate-800 last:border-0">
+          <div
+            key={k.id}
+            className="py-2.5 flex items-center justify-between gap-2 text-xs border-b border-[#ECEEF2] dark:border-slate-800 last:border-0"
+          >
             <div>
               <p className="font-bold text-[#111827] dark:text-white">
                 {k.name} · <span className="font-mono-num">{k.keyPrefix}...</span>
               </p>
-              <p className="text-[#6B7280]">{k.isSandbox ? 'SANDBOX' : 'LIVE'} · {k.permissions}</p>
+              <p className="text-[#6B7280]">
+                {k.isSandbox ? 'تجريبي' : 'مباشر'} · {k.permissions === 'read_write' ? 'قراءة وكتابة' : 'قراءة فقط'}
+              </p>
             </div>
             {k.isActive && (
               <div className="flex gap-2">
@@ -696,14 +721,14 @@ export const DeveloperView: React.FC = () => {
                   onClick={() => runSandbox(k.id)}
                   className="px-3 py-1.5 rounded-full bg-emerald-50 text-[#10B981] font-bold"
                 >
-                  {isAr ? 'اختبار' : 'Test'}
+                  اختبار
                 </button>
                 <button
                   type="button"
                   onClick={() => revokeKey(k.id)}
                   className="px-3 py-1.5 rounded-full bg-red-50 text-red-500 font-bold"
                 >
-                  {isAr ? 'تعطيل' : 'Revoke'}
+                  تعطيل
                 </button>
               </div>
             )}
@@ -720,8 +745,7 @@ export const DeveloperView: React.FC = () => {
 };
 
 export const AnalyticsView: React.FC = () => {
-  const { lang, apiFetch } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch } = useApp();
   const [data, setData] = useState<any>(null);
 
   useEffect(() => {
@@ -731,7 +755,7 @@ export const AnalyticsView: React.FC = () => {
   const exportCsv = () => {
     if (!data?.recentLedger) return;
     const rows = [
-      ['txRef', 'txType', 'description', 'feeTotalGco', 'createdAt'],
+      ['المرجع', 'النوع', 'الوصف', 'الرسوم GCO', 'التاريخ'],
       ...data.recentLedger.map((tx: any) => [
         tx.txRef,
         tx.txType,
@@ -756,15 +780,23 @@ export const AnalyticsView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'التقارير والتحليلات' : 'Analytics'}
-        subtitle={isAr ? 'إحصائيات المنصة وتصدير التقارير' : 'Platform KPIs & exports'}
+        title="التقارير والتحليلات"
+        subtitle="إحصائيات المنصة وتصدير التقارير"
         action={
           <div className="flex gap-2">
-            <button type="button" onClick={exportCsv} className="gc-btn-gold-soft px-3 py-2 text-xs flex items-center gap-1">
-              <Download className="w-3.5 h-3.5" /> CSV
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="gc-btn-gold-soft px-3 py-2 text-xs flex items-center gap-1"
+            >
+              <Download className="w-3.5 h-3.5" /> تصدير جدول
             </button>
-            <button type="button" onClick={() => window.print()} className="gc-btn-gold px-3 py-2 text-xs flex items-center gap-1">
-              <Printer className="w-3.5 h-3.5" /> PDF
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="gc-btn-gold px-3 py-2 text-xs flex items-center gap-1"
+            >
+              <Printer className="w-3.5 h-3.5" /> طباعة التقرير
             </button>
           </div>
         }
@@ -772,10 +804,10 @@ export const AnalyticsView: React.FC = () => {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: isAr ? 'المستخدمون' : 'Users', val: m.totalUsers ?? 0 },
-          { label: isAr ? 'العملات' : 'Coins', val: m.totalCoins ?? 0 },
-          { label: isAr ? 'حجم التداول' : 'Volume', val: Number(m.tradeVolumeGco || 0).toFixed(2) },
-          { label: isAr ? 'السيولة المحجوزة' : 'Liquidity GCO', val: Number(m.liquidityReserveGco || 0).toFixed(2) },
+          { label: 'المستخدمون', val: m.totalUsers ?? 0 },
+          { label: 'العملات', val: m.totalCoins ?? 0 },
+          { label: 'حجم التداول', val: Number(m.tradeVolumeGco || 0).toFixed(2) },
+          { label: 'السيولة المحجوزة', val: Number(m.liquidityReserveGco || 0).toFixed(2) },
         ].map((kpi) => (
           <div key={kpi.label} className="gc-card p-4">
             <p className="text-xs text-[#6B7280]">{kpi.label}</p>

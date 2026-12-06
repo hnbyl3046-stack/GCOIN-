@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Briefcase, Coins, PiggyBank, Plus, ShieldCheck, Vault } from 'lucide-react';
+import { Briefcase, Plus, Vault } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import {
   BottomSheet,
   EmptyStateCard,
   formatNum,
   SubPageHeader,
+  translateStatusAr,
 } from '../ui/PagePrimitives.tsx';
 
 export const TreasuriesView: React.FC = () => {
-  const { lang, apiFetch, pushToast, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, wsTick } = useApp();
 
   const [treasuries, setTreasuries] = useState<any[]>([]);
   const [coins, setCoins] = useState<any[]>([]);
@@ -53,14 +53,14 @@ export const TreasuriesView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({
           name,
-          treasuryType: 'vault',
+          treasuryType: 'personal_budget',
           coinId,
           financialGoal: financialGoal || 0,
           targetDate: targetDate || undefined,
           note,
         }),
       });
-      pushToast(isAr ? 'تم إنشاء الخزينة بنجاح' : 'Vault created', undefined, 'success');
+      pushToast('تم إنشاء الخزينة بنجاح', undefined, 'success');
       setCreateOpen(false);
       setName('');
       setFinancialGoal('');
@@ -68,7 +68,7 @@ export const TreasuriesView: React.FC = () => {
       setNote('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ في إنشاء الخزينة', err.message, 'error');
     }
   };
 
@@ -84,12 +84,12 @@ export const TreasuriesView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ amount: moveAmount }),
       });
-      pushToast(isAr ? 'تم تحديث رصيد الخزينة' : 'Vault balance updated', undefined, 'success');
+      pushToast('تم تحديث رصيد الخزينة', undefined, 'success');
       setActionVault(null);
       setMoveAmount('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر تنفيذ العملية', err.message, 'error');
     }
   };
 
@@ -99,18 +99,18 @@ export const TreasuriesView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ amount: avail }),
       });
-      pushToast(isAr ? 'تم سحب أرباح المنشئ لمحفظتك' : 'Earnings withdrawn', undefined, 'success');
+      pushToast('تم سحب أرباح المنشئ لمحفظتك', undefined, 'success');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر سحب الأرباح', err.message, 'error');
     }
   };
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الخزائن' : 'Vaults'}
-        subtitle={isAr ? 'خزائن الادخار والأهداف المالية' : 'Savings vaults & treasuries'}
+        title="الخزائن"
+        subtitle="خزائن الادخار والأهداف المالية"
         action={
           <button
             type="button"
@@ -118,14 +118,13 @@ export const TreasuriesView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'خزينة' : 'Vault'}</span>
+            <span>خزينة</span>
           </button>
         }
       />
 
-      {/* Pastel Savings Hero */}
       <div className="gc-hero-pastel p-6">
-        <p className="text-xs font-semibold text-[#6B7280]">{isAr ? 'إجمالي المدخرات في الخزائن' : 'Total Vault Savings'}</p>
+        <p className="text-xs font-semibold text-[#6B7280]">إجمالي المدخرات في الخزائن</p>
         <p className="font-mono-num text-3xl font-extrabold text-[#111827] dark:text-white mt-1">
           ${formatNum(totalSavedGco, 2)}
         </p>
@@ -134,8 +133,8 @@ export const TreasuriesView: React.FC = () => {
       {personalVaults.length === 0 ? (
         <EmptyStateCard
           icon={<Vault className="w-7 h-7" />}
-          title={isAr ? 'لا توجد خزائن بعد' : 'No vaults yet'}
-          description={isAr ? 'أنشئ خزينة ادخار لهدف معين وتابع تقدمك.' : 'Create a savings vault for your goals.'}
+          title="لا توجد خزائن بعد"
+          description="أنشئ خزينة ادخار لهدف معين وتابع تقدمك."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -149,18 +148,18 @@ export const TreasuriesView: React.FC = () => {
                   <div>
                     <p className="font-extrabold text-sm text-[#111827] dark:text-white">{v.name}</p>
                     <p className="text-xs text-[#6B7280]">
-                      {v.coinSymbol} {v.targetDate ? `· ${v.targetDate}` : ''}
+                      {v.coinSymbol || 'GCO'} {v.targetDate ? `· ${v.targetDate}` : ''}
                     </p>
                   </div>
                   <span className="font-mono-num text-base font-extrabold text-[#9A7209]">
-                    {formatNum(bal, 2)} {v.coinSymbol}
+                    {formatNum(bal, 2)} {v.coinSymbol || 'GCO'}
                   </span>
                 </div>
 
                 {goal > 0 && (
                   <div>
                     <div className="flex justify-between text-[11px] font-mono-num text-[#6B7280] mb-1">
-                      <span>{isAr ? 'الهدف:' : 'Goal:'} {formatNum(goal, 2)}</span>
+                      <span>الهدف: {formatNum(goal, 2)}</span>
                       <span>{pct}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-[#F1F3F5] dark:bg-slate-800 overflow-hidden">
@@ -177,14 +176,14 @@ export const TreasuriesView: React.FC = () => {
                     onClick={() => setActionVault({ row: v, mode: 'deposit' })}
                     className="flex-1 min-h-[38px] gc-btn-gold text-xs"
                   >
-                    {isAr ? 'إيداع' : 'Deposit'}
+                    إيداع
                   </button>
                   <button
                     type="button"
                     onClick={() => setActionVault({ row: v, mode: 'withdraw' })}
                     className="flex-1 min-h-[38px] rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-bold"
                   >
-                    {isAr ? 'سحب' : 'Withdraw'}
+                    سحب
                   </button>
                 </div>
               </div>
@@ -196,7 +195,7 @@ export const TreasuriesView: React.FC = () => {
       {creatorTreasuries.length > 0 && (
         <div className="gc-card p-5 space-y-3">
           <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'خزائن عوائد منشئي العملات' : 'Creator Earnings Treasuries'}
+            خزائن عوائد منشئي العملات
           </h3>
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
             {creatorTreasuries.map((ct) => (
@@ -213,7 +212,7 @@ export const TreasuriesView: React.FC = () => {
                     onClick={() => withdrawCreatorEarnings(ct.id, ct.availableBalance)}
                     className="min-h-[36px] px-3.5 gc-btn-gold text-xs"
                   >
-                    {isAr ? 'سحب الأرباح' : 'Withdraw'}
+                    سحب الأرباح
                   </button>
                 )}
               </div>
@@ -222,32 +221,31 @@ export const TreasuriesView: React.FC = () => {
         </div>
       )}
 
-      {/* New Vault Bottom Sheet (Matches Screenshot 6 exactly) */}
       <BottomSheet
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={isAr ? 'خزينة جديدة' : 'New Vault'}
+        title="خزينة جديدة"
       >
         <form onSubmit={handleCreateVault} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'اسم الخزينة' : 'Vault Name'}
-            </label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">اسم الخزينة</label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={isAr ? 'مثال: احتياطي الطوارئ' : 'e.g. Emergency Reserve'}
+              placeholder="مثال: احتياطي الطوارئ"
               className="gc-input"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'العملة' : 'Coin'}
-            </label>
-            <select value={coinId} onChange={(e) => setCoinId(Number(e.target.value))} className="gc-input font-bold">
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">العملة</label>
+            <select
+              value={coinId}
+              onChange={(e) => setCoinId(Number(e.target.value))}
+              className="gc-input font-bold"
+            >
               {coins.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.symbol} · {c.name}
@@ -255,14 +253,12 @@ export const TreasuriesView: React.FC = () => {
               ))}
             </select>
             <p className="text-[11px] text-[#6B7280] mt-1">
-              {isAr ? 'لا يمكن تغيير عملة الخزينة بعد إنشائها.' : 'Vault coin cannot be changed after creation.'}
+              لا يمكن تغيير عملة الخزينة بعد إنشائها.
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'المبلغ المستهدف' : 'Target Amount'}
-            </label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">المبلغ المستهدف</label>
             <input
               type="number"
               step="any"
@@ -274,45 +270,40 @@ export const TreasuriesView: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'تاريخ الهدف' : 'Target Date'}
-            </label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">تاريخ الهدف</label>
             <input
               type="date"
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
               className="gc-input"
             />
-            <p className="text-[11px] text-[#6B7280] mt-1">{isAr ? 'اختياري' : 'Optional'}</p>
+            <p className="text-[11px] text-[#6B7280] mt-1">اختياري</p>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'ملاحظة' : 'Note'}
-            </label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">ملاحظة</label>
             <textarea
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={isAr ? 'اختياري' : 'Optional'}
+              placeholder="اختياري"
               className="gc-input py-3"
             />
           </div>
 
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'إنشاء الخزينة' : 'Create Vault'}
+            إنشاء الخزينة
           </button>
         </form>
       </BottomSheet>
 
-      {/* Vault Move Sheet */}
       <BottomSheet
         open={Boolean(actionVault)}
         onClose={() => setActionVault(null)}
         title={
           actionVault?.mode === 'deposit'
-            ? isAr ? `إيداع في ${actionVault.row.name}` : `Deposit to ${actionVault?.row?.name}`
-            : isAr ? `سحب من ${actionVault?.row?.name}` : `Withdraw from ${actionVault?.row?.name}`
+            ? `إيداع في ${actionVault.row.name}`
+            : `سحب من ${actionVault?.row?.name || ''}`
         }
       >
         <form onSubmit={handleVaultMove} className="space-y-4">
@@ -326,7 +317,7 @@ export const TreasuriesView: React.FC = () => {
             className="gc-input font-mono-num"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'تأكيد' : 'Confirm'}
+            تأكيد
           </button>
         </form>
       </BottomSheet>
@@ -335,14 +326,15 @@ export const TreasuriesView: React.FC = () => {
 };
 
 export const ProjectsView: React.FC = () => {
-  const { lang, user, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [projects, setProjects] = useState<any[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
+  const [category, setCategory] = useState('تقنية ومالية');
   const [description, setDescription] = useState('');
-  const [targetGco, setTargetGco] = useState('5000');
+  const [fundingGoalGco, setFundingGoalGco] = useState('5000');
+  const [equityOfferedPct, setEquityOfferedPct] = useState('10');
 
   const [fundTarget, setFundTarget] = useState<any>(null);
   const [fundAmount, setFundAmount] = useState('');
@@ -362,15 +354,21 @@ export const ProjectsView: React.FC = () => {
     try {
       await apiFetch('/api/projects', {
         method: 'POST',
-        body: JSON.stringify({ name, description, targetGco }),
+        body: JSON.stringify({
+          name,
+          description,
+          category,
+          fundingGoalGco,
+          equityOfferedPct,
+        }),
       });
-      pushToast(isAr ? 'تم إنشاء المشروع بخزينة مستقلة' : 'Project created', undefined, 'success');
+      pushToast('تم إنشاء المشروع بخزينة مستقلة', undefined, 'success');
       setCreateOpen(false);
       setName('');
       setDescription('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر إنشاء المشروع', err.message, 'error');
     }
   };
 
@@ -382,20 +380,20 @@ export const ProjectsView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ amountGco: fundAmount }),
       });
-      pushToast(isAr ? 'تم تمويل المشروع بنجاح' : 'Project funded', undefined, 'success');
+      pushToast('تم تمويل المشروع بنجاح', undefined, 'success');
       setFundTarget(null);
       setFundAmount('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر التمويل', err.message, 'error');
     }
   };
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'المشاريع' : 'Projects'}
-        subtitle={isAr ? 'شركات ومشاريع استثمارية بخزائن مستقلة' : 'Funded ventures & treasuries'}
+        title="المشاريع"
+        subtitle="شركات ومشاريع استثمارية بخزائن مستقلة"
         action={
           <button
             type="button"
@@ -403,7 +401,7 @@ export const ProjectsView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'مشروع' : 'Project'}</span>
+            <span>مشروع</span>
           </button>
         }
       />
@@ -411,15 +409,15 @@ export const ProjectsView: React.FC = () => {
       {projects.length === 0 ? (
         <EmptyStateCard
           icon={<Briefcase className="w-7 h-7" />}
-          title={isAr ? 'لا توجد مشاريع بعد' : 'No projects yet'}
-          description={isAr ? 'أطلق أول مشروع بخزينة مالية مستقلة وشارك المستثمرين.' : 'Launch your first funded project.'}
+          title="لا توجد مشاريع بعد"
+          description="أطلق أول مشروع بخزينة مالية مستقلة وشارك المستثمرين."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {projects.map((item) => {
             const p = item.project;
             const raised = Number(p.raisedGco || 0);
-            const target = Math.max(1, Number(p.targetGco || 1));
+            const target = Math.max(1, Number(p.fundingGoalGco ?? p.targetGco ?? 1));
             const pct = Math.min(100, Math.round((raised / target) * 100));
             return (
               <div key={p.id} className="gc-card p-5 space-y-3">
@@ -428,7 +426,9 @@ export const ProjectsView: React.FC = () => {
                     <h3 className="font-extrabold text-sm text-[#111827] dark:text-white">{p.name}</h3>
                     <p className="text-xs text-[#6B7280]">@{item.ownerUsername}</p>
                   </div>
-                  <span className="text-xs font-bold text-[#10B981]">{p.status}</span>
+                  <span className="text-xs font-bold text-[#10B981]">
+                    {translateStatusAr(p.status)}
+                  </span>
                 </div>
 
                 {p.description && <p className="text-xs text-[#6B7280] line-clamp-2">{p.description}</p>}
@@ -450,7 +450,7 @@ export const ProjectsView: React.FC = () => {
                   onClick={() => setFundTarget(item)}
                   className="w-full min-h-[42px] gc-btn-gold text-xs"
                 >
-                  {isAr ? 'تمويل المشروع' : 'Fund Project'}
+                  تمويل المشروع
                 </button>
               </div>
             );
@@ -461,7 +461,7 @@ export const ProjectsView: React.FC = () => {
       <BottomSheet
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={isAr ? 'إطلاق مشروع جديد' : 'New Project'}
+        title="إطلاق مشروع جديد"
       >
         <form onSubmit={handleCreate} className="space-y-3.5">
           <input
@@ -469,7 +469,15 @@ export const ProjectsView: React.FC = () => {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={isAr ? 'اسم المشروع' : 'Project Name'}
+            placeholder="اسم المشروع"
+            className="gc-input"
+          />
+          <input
+            type="text"
+            required
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            placeholder="تصنيف المشروع"
             className="gc-input"
           />
           <textarea
@@ -477,20 +485,31 @@ export const ProjectsView: React.FC = () => {
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={isAr ? 'وصف المشروع وأهدافه' : 'Description'}
+            placeholder="وصف المشروع وأهدافه"
             className="gc-input py-3"
           />
-          <input
-            type="number"
-            step="any"
-            required
-            value={targetGco}
-            onChange={(e) => setTargetGco(e.target.value)}
-            placeholder={isAr ? 'الهدف التمويلي GCO' : 'Funding Target GCO'}
-            className="gc-input font-mono-num"
-          />
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="number"
+              step="any"
+              required
+              value={fundingGoalGco}
+              onChange={(e) => setFundingGoalGco(e.target.value)}
+              placeholder="الهدف التمويلي (GCO)"
+              className="gc-input font-mono-num"
+            />
+            <input
+              type="number"
+              step="any"
+              required
+              value={equityOfferedPct}
+              onChange={(e) => setEquityOfferedPct(e.target.value)}
+              placeholder="نسبة الحصص (%)"
+              className="gc-input font-mono-num"
+            />
+          </div>
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'إنشاء المشروع' : 'Create Project'}
+            إنشاء المشروع
           </button>
         </form>
       </BottomSheet>
@@ -498,7 +517,7 @@ export const ProjectsView: React.FC = () => {
       <BottomSheet
         open={Boolean(fundTarget)}
         onClose={() => setFundTarget(null)}
-        title={isAr ? `تمويل ${fundTarget?.project?.name}` : `Fund ${fundTarget?.project?.name}`}
+        title={`تمويل ${fundTarget?.project?.name || ''}`}
       >
         <form onSubmit={handleFund} className="space-y-4">
           <input
@@ -507,11 +526,11 @@ export const ProjectsView: React.FC = () => {
             required
             value={fundAmount}
             onChange={(e) => setFundAmount(e.target.value)}
-            placeholder="GCO"
+            placeholder="المبلغ بـ GCO"
             className="gc-input font-mono-num"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'تأكيد التمويل' : 'Confirm Funding'}
+            تأكيد التمويل
           </button>
         </form>
       </BottomSheet>

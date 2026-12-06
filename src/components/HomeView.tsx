@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Bell,
   ChevronLeft,
-  ChevronRight,
   Eye,
   EyeOff,
   PlusCircle,
@@ -15,11 +14,16 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
-import { CoinAvatar, formatNum, formatTimeAgo, VerifiedBadge } from './ui/PagePrimitives.tsx';
+import {
+  CoinAvatar,
+  formatNum,
+  formatTimeAgo,
+  MiniSparkline,
+  VerifiedBadge,
+} from './ui/PagePrimitives.tsx';
 
 export const HomeView: React.FC = () => {
   const {
-    lang,
     apiFetch,
     hideBalances,
     toggleHideBalances,
@@ -52,33 +56,30 @@ export const HomeView: React.FC = () => {
   const coins: any[] = data?.coins || [];
   const recentTx: any[] = data?.recentTransactions || [];
 
-  const isAr = lang === 'ar';
-  const DisclosureChevron = isAr ? ChevronLeft : ChevronRight;
-
   const quickActions = [
     {
       id: 'coin_create' as const,
-      label: isAr ? 'إنشاء عملة' : 'Create',
+      label: 'إنشاء عملة',
       icon: <PlusCircle className="w-5 h-5" />,
     },
     {
       id: 'deposit' as const,
-      label: isAr ? 'إيداع' : 'Deposit',
+      label: 'إيداع',
       icon: <ArrowDownToLine className="w-5 h-5" />,
     },
     {
       id: 'transfer' as const,
-      label: isAr ? 'تحويل' : 'Transfer',
+      label: 'تحويل',
       icon: <ArrowUpRight className="w-5 h-5" />,
     },
     {
       id: 'convert' as const,
-      label: isAr ? 'تبديل' : 'Swap',
+      label: 'تبديل',
       icon: <ArrowLeftRight className="w-5 h-5" />,
     },
     {
       id: 'p2p' as const,
-      label: 'P2P',
+      label: 'تداول مباشر',
       icon: <Users className="w-5 h-5" />,
     },
   ];
@@ -89,11 +90,11 @@ export const HomeView: React.FC = () => {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-[#111827] dark:text-white tracking-tight">
-            Gcoin Wallet
+            محفظة جي كوين
           </h1>
           <p className="text-xs font-medium text-[#10B981] mt-0.5 flex items-center gap-1.5">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-            <span>{isAr ? 'مباشر · 1 GCO = 1 USD' : 'Live · 1 GCO = 1 USD'}</span>
+            <span>مباشر · 1 GCO = 1 دولار</span>
           </p>
         </div>
 
@@ -101,7 +102,7 @@ export const HomeView: React.FC = () => {
           <button
             type="button"
             onClick={() => navigateMore('search')}
-            aria-label={isAr ? 'بحث' : 'Search'}
+            aria-label="بحث"
             className="w-10 h-10 rounded-full bg-white dark:bg-[#131A26] border border-[#ECEEF2] dark:border-slate-800 flex items-center justify-center text-[#111827] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
           >
             <Search className="w-4 h-4" />
@@ -109,7 +110,7 @@ export const HomeView: React.FC = () => {
           <button
             type="button"
             onClick={() => navigateMore('notifications')}
-            aria-label={isAr ? 'الإشعارات' : 'Notifications'}
+            aria-label="الإشعارات"
             className="relative w-10 h-10 rounded-full bg-white dark:bg-[#131A26] border border-[#ECEEF2] dark:border-slate-800 flex items-center justify-center text-[#111827] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
           >
             <Bell className="w-4 h-4" />
@@ -129,12 +130,12 @@ export const HomeView: React.FC = () => {
           <div className="gc-hero-pastel p-6">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold text-[#6B7280] dark:text-slate-400">
-                {isAr ? 'رصيد GCO' : 'GCO Balance'}
+                رصيد GCO
               </span>
               <button
                 type="button"
                 onClick={toggleHideBalances}
-                aria-label={isAr ? 'إخفاء أو إظهار الرصيد' : 'Toggle balance visibility'}
+                aria-label="إخفاء أو إظهار الرصيد"
                 className="w-9 h-9 rounded-full bg-white/80 dark:bg-slate-800/70 border border-[#ECEEF2] dark:border-slate-700 flex items-center justify-center text-[#6B7280] dark:text-slate-300 hover:text-[#111827] transition"
               >
                 {hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -150,16 +151,14 @@ export const HomeView: React.FC = () => {
 
             <div className="mt-2 flex items-center justify-between text-xs text-[#6B7280] dark:text-slate-400">
               <span className="font-mono-num">
-                {hideBalances
-                  ? '•••• USD'
-                  : `${isAr ? 'إجمالي المحفظة:' : 'Total Portfolio:'} $${formatNum(totalPortfolioUsd, 2)}`}
+                {hideBalances ? '•••• دولار' : `إجمالي المحفظة: $${formatNum(totalPortfolioUsd, 2)}`}
               </span>
               <button
                 type="button"
                 onClick={() => navigateMore('portfolio_analysis')}
                 className="font-semibold text-[#9A7209] dark:text-amber-400 hover:underline"
               >
-                {isAr ? 'تحليل المحفظة' : 'Portfolio Analysis'}
+                تحليل المحفظة
               </button>
             </div>
           </div>
@@ -186,69 +185,77 @@ export const HomeView: React.FC = () => {
           {/* Market Section */}
           <div>
             <div className="flex items-center justify-between mb-3 px-1">
-              <h2 className="text-base font-extrabold text-[#111827] dark:text-white">
-                {isAr ? 'السوق' : 'Market'}
-              </h2>
+              <h2 className="text-base font-extrabold text-[#111827] dark:text-white">السوق</h2>
               <button
                 type="button"
                 onClick={() => navigateMore('market_watch')}
                 className="text-xs font-bold text-[#9A7209] dark:text-amber-400 flex items-center gap-0.5 hover:underline"
               >
-                <span>{isAr ? 'الكل' : 'All'}</span>
-                <DisclosureChevron className="w-4 h-4" />
+                <span>الكل</span>
+                <ChevronLeft className="w-4 h-4" />
               </button>
             </div>
 
             <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800 overflow-hidden">
               {loading ? (
                 <div className="p-6 text-center text-xs text-[#6B7280]">
-                  {isAr ? 'جاري تحميل بيانات السوق...' : 'Loading market data...'}
+                  جاري تحميل بيانات السوق...
                 </div>
               ) : (
-                coins.slice(0, 6).map((coin: any, idx: number) => (
-                  <button
-                    key={coin.id}
-                    type="button"
-                    onClick={() => navigateMore('coin_detail', coin.symbol)}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F8F9FB] dark:hover:bg-slate-800/50 transition text-start"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-5 text-xs font-bold font-mono-num text-[#6B7280] dark:text-slate-400 text-center shrink-0">
-                        {idx + 1}
-                      </span>
-                      <CoinAvatar
-                        symbol={coin.symbol}
-                        logoUrl={coin.logoUrl}
-                        isNative={coin.isNative}
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-extrabold text-sm text-[#111827] dark:text-white truncate">
-                            {coin.symbol}
-                          </span>
-                          {(coin.isNative || coin.isFeatured) && <VerifiedBadge className="w-3.5 h-3.5" />}
-                          {coin.isNative && (
-                            <span className="text-[11px] font-semibold text-[#9A7209] dark:text-amber-400">
-                              {isAr ? '· رئيسية' : '· Primary'}
+                coins.slice(0, 6).map((coin: any, idx: number) => {
+                  const pts: number[] = coin.sparkline || [];
+                  const positive =
+                    pts.length >= 2 ? pts[pts.length - 1] >= pts[0] : true;
+                  return (
+                    <button
+                      key={coin.id}
+                      type="button"
+                      onClick={() => navigateMore('coin_detail', coin.symbol)}
+                      className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F8F9FB] dark:hover:bg-slate-800/50 transition text-start"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-5 text-xs font-bold font-mono-num text-[#6B7280] dark:text-slate-400 text-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <CoinAvatar
+                          symbol={coin.symbol}
+                          logoUrl={coin.logoUrl}
+                          isNative={coin.isNative}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-extrabold text-sm text-[#111827] dark:text-white truncate">
+                              {coin.symbol}
                             </span>
-                          )}
+                            {(coin.isNative || coin.isVerified) && (
+                              <VerifiedBadge className="w-3.5 h-3.5" />
+                            )}
+                            {coin.isNative && (
+                              <span className="text-[11px] font-semibold text-[#9A7209] dark:text-amber-400">
+                                · رئيسية
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#6B7280] dark:text-slate-400 truncate mt-0.5">
+                            {coin.name}
+                          </p>
                         </div>
-                        <p className="text-xs text-[#6B7280] dark:text-slate-400 truncate mt-0.5">
-                          {coin.name}
-                        </p>
                       </div>
-                    </div>
 
-                    <div className="text-end shrink-0">
-                      <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white">
-                        {formatNum(coin.priceGco, coin.isNative ? 2 : 4)} GCO
-                      </p>
-                      <p className="text-[11px] font-semibold text-[#10B981] mt-0.5">
-                        {coin.isNative ? (isAr ? 'ثابت 1 USD' : 'Fixed 1 USD') : `$${formatNum(coin.priceGco, 4)}`}
-                      </p>
-                    </div>
-                  </button>
-                ))
+                      <div className="flex items-center gap-3 shrink-0">
+                        <MiniSparkline points={pts} positive={positive} width={54} height={22} />
+                        <div className="text-end">
+                          <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white">
+                            {formatNum(coin.priceGco, coin.isNative ? 2 : 4)} GCO
+                          </p>
+                          <p className="text-[11px] font-semibold text-[#10B981] mt-0.5">
+                            {coin.isNative ? 'ثابت 1 دولار' : `$${formatNum(coin.priceGco, 4)}`}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>
@@ -267,10 +274,10 @@ export const HomeView: React.FC = () => {
                 <Sparkles className="w-4 h-4" />
               </div>
               <p className="text-sm font-extrabold text-[#111827] dark:text-white">
-                {isAr ? 'العملات المميزة' : 'Featured Coins'}
+                العملات المميزة
               </p>
               <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5">
-                {isAr ? `${data?.featuredCoins?.length || 1} عملات نشطة` : `${data?.featuredCoins?.length || 1} active`}
+                {data?.featuredCoins?.length || 1} عملات نشطة
               </p>
             </button>
 
@@ -283,10 +290,10 @@ export const HomeView: React.FC = () => {
                 <Wallet className="w-4 h-4" />
               </div>
               <p className="text-sm font-extrabold text-[#111827] dark:text-white">
-                {isAr ? 'الدفع التجاري' : 'Merchant Pay'}
+                الدفع التجاري
               </p>
               <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5">
-                {isAr ? 'روابط تحصيل GCO' : 'GCO payment links'}
+                روابط تحصيل GCO
               </p>
             </button>
           </div>
@@ -295,15 +302,15 @@ export const HomeView: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-3 px-1">
               <h2 className="text-base font-extrabold text-[#111827] dark:text-white">
-                {isAr ? 'آخر المعاملات' : 'Recent Transactions'}
+                آخر المعاملات
               </h2>
               <button
                 type="button"
                 onClick={() => navigateMore('transactions')}
                 className="text-xs font-bold text-[#9A7209] dark:text-amber-400 flex items-center gap-0.5 hover:underline"
               >
-                <span>{isAr ? 'الكل' : 'All'}</span>
-                <DisclosureChevron className="w-4 h-4" />
+                <span>الكل</span>
+                <ChevronLeft className="w-4 h-4" />
               </button>
             </div>
 
@@ -311,12 +318,10 @@ export const HomeView: React.FC = () => {
               {recentTx.length === 0 ? (
                 <div className="p-8 text-center">
                   <p className="text-sm font-bold text-[#111827] dark:text-white">
-                    {isAr ? 'لا توجد معاملات بعد' : 'No transactions yet'}
+                    لا توجد معاملات بعد
                   </p>
                   <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-1">
-                    {isAr
-                      ? 'ابدأ بإيداع GCO أو التحويل أو التداول لتظهر حركاتك هنا.'
-                      : 'Deposit GCO, transfer, or trade to see your ledger history.'}
+                    ابدأ بإيداع GCO أو التحويل أو التداول لتظهر حركاتك هنا.
                   </p>
                 </div>
               ) : (
@@ -332,10 +337,10 @@ export const HomeView: React.FC = () => {
                         {tx.description || tx.txType}
                       </p>
                       <p className="text-xs text-[#6B7280] dark:text-slate-400 mt-0.5">
-                        {formatTimeAgo(tx.createdAt, lang)} · {tx.txRef}
+                        {formatTimeAgo(tx.createdAt, 'ar')} · {tx.txRef}
                       </p>
                     </div>
-                    <DisclosureChevron className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+                    <ChevronLeft className="w-4 h-4 text-[#9CA3AF] shrink-0" />
                   </button>
                 ))
               )}

@@ -1,21 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownUp, BarChart3, Clock, Trash2, TrendingUp } from 'lucide-react';
+import { ArrowDownUp, BarChart3, Trash2, TrendingUp } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
+import { CandlestickChart } from '../CandlestickChart.tsx';
 import {
-  CoinAvatar,
   EmptyStateCard,
   formatNum,
-  formatTimeAgo,
   SubPageHeader,
+  translateStatusAr,
+  VerifiedBadge,
 } from '../ui/PagePrimitives.tsx';
 
 export const ExchangeProView: React.FC = () => {
-  const { lang, selectedCoinSymbol, apiFetch, pushToast, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { selectedCoinSymbol, apiFetch, pushToast, wsTick } = useApp();
 
   const [coins, setCoins] = useState<any[]>([]);
   const [selectedCoin, setSelectedCoin] = useState<any>(null);
   const [market, setMarket] = useState<any>(null);
+  const [timeframe, setTimeframe] = useState<string>('1h');
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [orderType, setOrderType] = useState<'limit' | 'market' | 'stop_loss' | 'take_profit' | 'oco'>('limit');
   const [price, setPrice] = useState('');
@@ -37,17 +38,17 @@ export const ExchangeProView: React.FC = () => {
       .catch(() => {});
   }, [apiFetch, selectedCoinSymbol]);
 
-  const loadMarket = (coinId: number) => {
-    apiFetch(`/api/exchange/${coinId}?timeframe=1h`)
+  const loadMarket = (coinId: number, tf: string) => {
+    apiFetch(`/api/exchange/${coinId}?timeframe=${encodeURIComponent(tf)}`)
       .then((res) => setMarket(res))
       .catch(() => {});
   };
 
   useEffect(() => {
     if (selectedCoin) {
-      loadMarket(selectedCoin.id);
+      loadMarket(selectedCoin.id, timeframe);
     }
-  }, [selectedCoin?.id, wsTick]);
+  }, [selectedCoin?.id, timeframe, wsTick]);
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,11 +67,11 @@ export const ExchangeProView: React.FC = () => {
           quantity,
         }),
       });
-      pushToast(isAr ? 'تم إرسال الأمر بنجاح' : 'Order placed', undefined, 'success');
+      pushToast('تم إرسال الأمر بنجاح', undefined, 'success');
       setQuantity('');
-      loadMarket(selectedCoin.id);
+      loadMarket(selectedCoin.id, timeframe);
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -79,35 +80,46 @@ export const ExchangeProView: React.FC = () => {
   const handleCancelOrder = async (orderId: number) => {
     try {
       await apiFetch(`/api/exchange/orders/${orderId}`, { method: 'DELETE' });
-      pushToast(isAr ? 'تم إلغاء الأمر وإعادة الرصيد' : 'Order cancelled', undefined, 'info');
-      if (selectedCoin) loadMarket(selectedCoin.id);
+      pushToast('تم إلغاء الأمر وإعادة الرصيد', undefined, 'info');
+      if (selectedCoin) loadMarket(selectedCoin.id, timeframe);
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
+    }
+  };
+
+  const translateOrderType = (t: string) => {
+    switch (t) {
+      case 'limit':
+        return 'محدد';
+      case 'market':
+        return 'سوق';
+      case 'stop_loss':
+        return 'إيقاف الخسارة';
+      case 'take_profit':
+        return 'جني الأرباح';
+      case 'oco':
+        return 'مزدوج';
+      default:
+        return t;
     }
   };
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'التداول الفوري' : 'Spot Exchange'}
+        title="التداول الفوري"
         subtitle={
           selectedCoin
             ? `${selectedCoin.symbol}/GCO · ${formatNum(selectedCoin.priceGco, 4)} GCO`
-            : isAr
-            ? 'اختر زوج التداول'
-            : 'Select trading pair'
+            : 'اختر زوج التداول'
         }
       />
 
       {coins.length === 0 ? (
         <EmptyStateCard
           icon={<TrendingUp className="w-7 h-7" />}
-          title={isAr ? 'لا توجد عملات مدرجة للتداول بعد' : 'No listed tokens yet'}
-          description={
-            isAr
-              ? 'أنشئ عملة جديدة من صفحة إصدار العملات لتظهر هنا للتداول الفوري مقابل GCO.'
-              : 'Create a custom coin first to trade it against GCO.'
-          }
+          title="لا توجد عملات مدرجة للتداول بعد"
+          description="أنشئ عملة جديدة من صفحة إصدار العملات لتظهر هنا للتداول الفوري مقابل GCO."
         />
       ) : (
         <>
@@ -127,11 +139,25 @@ export const ExchangeProView: React.FC = () => {
                     : 'bg-white dark:bg-[#131A26] border border-[#ECEEF2] dark:border-slate-800 text-[#111827] dark:text-slate-200'
                 }`}
               >
-                <span>{c.symbol}/GCO</span>
+                <span className="flex items-center gap-1">
+                  {c.symbol}/GCO
+                  {(c.isNative || c.isVerified) && <VerifiedBadge className="w-3.5 h-3.5" />}
+                </span>
                 <span className="font-mono-num opacity-80">{formatNum(c.priceGco, 4)}</span>
               </button>
             ))}
           </div>
+
+          {selectedCoin && (
+            <CandlestickChart
+              symbol={selectedCoin.symbol}
+              candles={market?.candles || []}
+              timeframe={timeframe}
+              onTimeframeChange={setTimeframe}
+              hasRealTrades={(market?.recentTrades || []).length > 0}
+              isNative={false}
+            />
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Order Form */}
@@ -146,7 +172,7 @@ export const ExchangeProView: React.FC = () => {
                       : 'text-[#6B7280] dark:text-slate-300'
                   }`}
                 >
-                  {isAr ? `شراء ${selectedCoin?.symbol}` : `Buy ${selectedCoin?.symbol}`}
+                  شراء {selectedCoin?.symbol}
                 </button>
                 <button
                   type="button"
@@ -157,24 +183,22 @@ export const ExchangeProView: React.FC = () => {
                       : 'text-[#6B7280] dark:text-slate-300'
                   }`}
                 >
-                  {isAr ? `بيع ${selectedCoin?.symbol}` : `Sell ${selectedCoin?.symbol}`}
+                  بيع {selectedCoin?.symbol}
                 </button>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                  {isAr ? 'نوع الأمر' : 'Order Type'}
-                </label>
+                <label className="block text-xs font-bold text-[#6B7280] mb-1.5">نوع الأمر</label>
                 <select
                   value={orderType}
                   onChange={(e) => setOrderType(e.target.value as any)}
                   className="gc-input"
                 >
-                  <option value="limit">{isAr ? 'أمر محدد (Limit)' : 'Limit Order'}</option>
-                  <option value="market">{isAr ? 'أمر سوق (Market)' : 'Market Order'}</option>
-                  <option value="stop_loss">{isAr ? 'إيقاف الخسارة (Stop-Loss)' : 'Stop-Loss'}</option>
-                  <option value="take_profit">{isAr ? 'جني الأرباح (Take-Profit)' : 'Take-Profit'}</option>
-                  <option value="oco">{isAr ? 'أمر مزدوج (OCO)' : 'OCO'}</option>
+                  <option value="limit">أمر محدد</option>
+                  <option value="market">أمر سوق فوري</option>
+                  <option value="stop_loss">أمر إيقاف الخسارة</option>
+                  <option value="take_profit">أمر جني الأرباح</option>
+                  <option value="oco">أمر مزدوج</option>
                 </select>
               </div>
 
@@ -182,7 +206,7 @@ export const ExchangeProView: React.FC = () => {
                 {orderType !== 'market' && (
                   <div>
                     <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                      {isAr ? 'السعر (GCO)' : 'Price (GCO)'}
+                      السعر (GCO)
                     </label>
                     <input
                       type="number"
@@ -198,7 +222,7 @@ export const ExchangeProView: React.FC = () => {
                 {(orderType === 'stop_loss' || orderType === 'oco') && (
                   <div>
                     <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                      {isAr ? 'سعر التفعيل (Stop Price)' : 'Stop Price'}
+                      سعر تفعيل الإيقاف
                     </label>
                     <input
                       type="number"
@@ -214,7 +238,7 @@ export const ExchangeProView: React.FC = () => {
                 {(orderType === 'take_profit' || orderType === 'oco') && (
                   <div>
                     <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                      {isAr ? 'سعر جني الأرباح (Take Profit)' : 'Take Profit Price'}
+                      سعر جني الأرباح
                     </label>
                     <input
                       type="number"
@@ -229,7 +253,7 @@ export const ExchangeProView: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                    {isAr ? `الكمية (${selectedCoin?.symbol})` : `Quantity (${selectedCoin?.symbol})`}
+                    الكمية ({selectedCoin?.symbol})
                   </label>
                   <input
                     type="number"
@@ -244,7 +268,7 @@ export const ExchangeProView: React.FC = () => {
 
                 {orderType !== 'market' && Number(price) > 0 && Number(quantity) > 0 && (
                   <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 flex justify-between text-xs">
-                    <span className="text-[#6B7280]">{isAr ? 'الإجمالي التقديري' : 'Est. Total'}</span>
+                    <span className="text-[#6B7280]">الإجمالي التقديري</span>
                     <span className="font-mono-num font-bold text-[#111827] dark:text-white">
                       {formatNum(Number(price) * Number(quantity), 4)} GCO
                     </span>
@@ -259,10 +283,10 @@ export const ExchangeProView: React.FC = () => {
                   }`}
                 >
                   {submitting
-                    ? isAr ? 'جاري التنفيذ...' : 'Submitting...'
+                    ? 'جاري التنفيذ...'
                     : side === 'buy'
-                    ? isAr ? `تنفيذ شراء ${selectedCoin?.symbol}` : `Buy ${selectedCoin?.symbol}`
-                    : isAr ? `تنفيذ بيع ${selectedCoin?.symbol}` : `Sell ${selectedCoin?.symbol}`}
+                    ? `تنفيذ شراء ${selectedCoin?.symbol}`
+                    : `تنفيذ بيع ${selectedCoin?.symbol}`}
                 </button>
               </form>
             </div>
@@ -271,14 +295,14 @@ export const ExchangeProView: React.FC = () => {
             <div className="lg:col-span-7 space-y-5">
               <div className="gc-card p-5 space-y-4">
                 <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-                  {isAr ? 'دفتر الأوامر' : 'Order Book'}
+                  دفتر الأوامر
                 </h3>
                 <div className="grid grid-cols-2 gap-4 text-xs">
                   <div>
-                    <p className="font-bold text-[#10B981] mb-2">{isAr ? 'طلبات الشراء (Bids)' : 'Bids'}</p>
+                    <p className="font-bold text-[#10B981] mb-2">طلبات الشراء</p>
                     <div className="space-y-1.5">
                       {(market?.bids || []).length === 0 ? (
-                        <p className="text-[#6B7280]">{isAr ? 'لا توجد عروض' : 'Empty'}</p>
+                        <p className="text-[#6B7280]">لا توجد عروض</p>
                       ) : (
                         market.bids.slice(0, 6).map((b: any, i: number) => (
                           <div key={i} className="flex justify-between font-mono-num">
@@ -290,10 +314,10 @@ export const ExchangeProView: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <p className="font-bold text-red-500 mb-2">{isAr ? 'عروض البيع (Asks)' : 'Asks'}</p>
+                    <p className="font-bold text-red-500 mb-2">عروض البيع</p>
                     <div className="space-y-1.5">
                       {(market?.asks || []).length === 0 ? (
-                        <p className="text-[#6B7280]">{isAr ? 'لا توجد عروض' : 'Empty'}</p>
+                        <p className="text-[#6B7280]">لا توجد عروض</p>
                       ) : (
                         market.asks.slice(0, 6).map((a: any, i: number) => (
                           <div key={i} className="flex justify-between font-mono-num">
@@ -308,11 +332,9 @@ export const ExchangeProView: React.FC = () => {
               </div>
 
               <div className="gc-card p-5 space-y-3">
-                <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-                  {isAr ? 'أوامري' : 'My Orders'}
-                </h3>
+                <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">أوامري</h3>
                 {(market?.userOrders || []).length === 0 ? (
-                  <p className="text-xs text-[#6B7280]">{isAr ? 'لا توجد أوامر على هذا الزوج.' : 'No orders for this pair.'}</p>
+                  <p className="text-xs text-[#6B7280]">لا توجد أوامر على هذا الزوج.</p>
                 ) : (
                   <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
                     {market.userOrders.map((o: any) => (
@@ -323,11 +345,10 @@ export const ExchangeProView: React.FC = () => {
                               o.side === 'buy' ? 'text-[#10B981]' : 'text-red-500'
                             }`}
                           >
-                            {o.side === 'buy' ? (isAr ? 'شراء' : 'BUY') : isAr ? 'بيع' : 'SELL'} ·{' '}
-                            {o.orderType}
+                            {o.side === 'buy' ? 'شراء' : 'بيع'} · {translateOrderType(o.orderType)}
                           </span>
                           <p className="font-mono-num text-[#6B7280] mt-0.5">
-                            {formatNum(o.quantity, 4)} @ {formatNum(o.price, 4)} GCO ({o.status})
+                            {formatNum(o.quantity, 4)} @ {formatNum(o.price, 4)} GCO ({translateStatusAr(o.status)})
                           </p>
                         </div>
                         {['open', 'partial', 'pending_trigger'].includes(o.status) && (
@@ -353,8 +374,7 @@ export const ExchangeProView: React.FC = () => {
 };
 
 export const ConvertView: React.FC = () => {
-  const { lang, selectedCoinSymbol, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { selectedCoinSymbol, apiFetch, pushToast } = useApp();
 
   const [coins, setCoins] = useState<any[]>([]);
   const [wallets, setWallets] = useState<any[]>([]);
@@ -403,13 +423,13 @@ export const ConvertView: React.FC = () => {
         body: JSON.stringify({ fromCoinId, toCoinId, amount }),
       });
       pushToast(
-        isAr ? 'تم التبديل الفوري' : 'Converted',
+        'تم التبديل الفوري',
         `${formatNum(res.amountIn, 4)} ${res.fromSymbol} → ${formatNum(res.amountOut, 4)} ${res.toSymbol}`,
         'success'
       );
       setAmount('');
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ في التبديل' : 'Convert failed', err.message, 'error');
+      pushToast('خطأ في التبديل', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -418,16 +438,16 @@ export const ConvertView: React.FC = () => {
   return (
     <div className="space-y-5 max-w-xl mx-auto">
       <SubPageHeader
-        title={isAr ? 'التبديل السريع' : 'Instant Convert'}
-        subtitle={isAr ? 'تحويل فوري عبر برك السيولة AMM' : 'Instant swap via AMM pools'}
+        title="التبديل السريع"
+        subtitle="تحويل فوري عبر برك السيولة الآلية"
       />
 
       <form onSubmit={handleConvert} className="gc-card p-5 space-y-4">
         <div className="p-4 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 space-y-2.5">
           <div className="flex justify-between text-xs text-[#6B7280]">
-            <span>{isAr ? 'من' : 'From'}</span>
+            <span>من</span>
             <span className="font-mono-num">
-              {isAr ? 'المتاح:' : 'Avail:'} {formatNum(fromWallet?.available || 0, 4)}
+              المتاح: {formatNum(fromWallet?.available || 0, 4)}
             </span>
           </div>
           <div className="flex items-center gap-3">
@@ -466,7 +486,7 @@ export const ConvertView: React.FC = () => {
 
         <div className="p-4 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 space-y-2.5">
           <div className="flex justify-between text-xs text-[#6B7280]">
-            <span>{isAr ? 'إلى' : 'To'}</span>
+            <span>إلى</span>
             <span>{toCoin?.name || ''}</span>
           </div>
           <div className="flex items-center gap-3">
@@ -492,7 +512,7 @@ export const ConvertView: React.FC = () => {
           disabled={submitting || coins.length < 2}
           className="w-full min-h-[48px] gc-btn-gold text-sm"
         >
-          {submitting ? (isAr ? 'جاري التبديل...' : 'Swapping...') : isAr ? 'تبديل الآن' : 'Convert Now'}
+          {submitting ? 'جاري التبديل...' : 'تبديل الآن'}
         </button>
       </form>
     </div>
@@ -500,8 +520,7 @@ export const ConvertView: React.FC = () => {
 };
 
 export const ConditionalOrdersView: React.FC = () => {
-  const { lang, apiFetch, navigateMore, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, navigateMore, pushToast } = useApp();
   const [orders, setOrders] = useState<any[]>([]);
   const [coins, setCoins] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -517,7 +536,10 @@ export const ConditionalOrdersView: React.FC = () => {
         const ex = await apiFetch(`/api/exchange/${c.id}`).catch(() => null);
         if (ex?.userOrders) {
           for (const o of ex.userOrders) {
-            if (['stop_loss', 'take_profit', 'oco'].includes(o.orderType) || o.status === 'pending_trigger') {
+            if (
+              ['stop_loss', 'take_profit', 'oco'].includes(o.orderType) ||
+              o.status === 'pending_trigger'
+            ) {
               allUserOrders.push({ ...o, symbol: c.symbol });
             }
           }
@@ -536,49 +558,43 @@ export const ConditionalOrdersView: React.FC = () => {
   const cancelOrder = async (id: number) => {
     try {
       await apiFetch(`/api/exchange/orders/${id}`, { method: 'DELETE' });
-      pushToast(isAr ? 'تم إلغاء الأمر' : 'Order cancelled', undefined, 'info');
+      pushToast('تم إلغاء الأمر', undefined, 'info');
       loadOrders();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     }
   };
 
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الأوامر المشروطة' : 'Conditional Orders'}
-        subtitle={isAr ? 'إيقاف الخسارة، جني الأرباح، وأوامر OCO' : 'Stop-Loss, Take-Profit & OCO'}
+        title="الأوامر المشروطة"
+        subtitle="إيقاف الخسارة، جني الأرباح، والأوامر المزدوجة"
         action={
           <button
             type="button"
             onClick={() => navigateMore('exchange')}
             className="gc-btn-gold px-4 py-2 text-xs"
           >
-            {isAr ? '+ أمر جديد' : '+ New Order'}
+            + أمر جديد
           </button>
         }
       />
 
       {loading ? (
-        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">
-          {isAr ? 'جاري التحميل...' : 'Loading...'}
-        </div>
+        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">جاري التحميل...</div>
       ) : orders.length === 0 ? (
         <EmptyStateCard
           icon={<BarChart3 className="w-7 h-7" />}
-          title={isAr ? 'لا توجد أوامر مشروطة نشطة' : 'No active conditional orders'}
-          description={
-            isAr
-              ? 'يمكنك إنشاء أوامر Stop-Loss و Take-Profit و OCO من شاشة التداول الفوري.'
-              : 'Create Stop-Loss, Take-Profit, or OCO orders from Spot Exchange.'
-          }
+          title="لا توجد أوامر مشروطة نشطة"
+          description="يمكنك إنشاء أوامر إيقاف الخسارة وجني الأرباح من شاشة التداول الفوري."
           action={
             <button
               type="button"
               onClick={() => navigateMore('exchange', coins[0]?.symbol)}
               className="gc-btn-gold px-5 py-2.5 text-xs"
             >
-              {isAr ? 'الذهاب للتداول' : 'Open Spot Exchange'}
+              الذهاب للتداول
             </button>
           }
         />
@@ -588,10 +604,10 @@ export const ConditionalOrdersView: React.FC = () => {
             <div key={o.id} className="p-4 flex items-center justify-between gap-3">
               <div>
                 <p className="font-extrabold text-sm text-[#111827] dark:text-white">
-                  {o.symbol}/GCO · {o.orderType.toUpperCase()} ({o.side})
+                  {o.symbol}/GCO · {o.side === 'buy' ? 'شراء' : 'بيع'} · {translateStatusAr(o.status)}
                 </p>
                 <p className="text-xs font-mono-num text-[#6B7280] mt-0.5">
-                  {formatNum(o.quantity, 4)} · Stop: {o.stopPrice || '-'} · TP: {o.takeProfitPrice || '-'}
+                  الكمية: {formatNum(o.quantity, 4)} · الإيقاف: {o.stopPrice || '-'} · جني الربح: {o.takeProfitPrice || '-'}
                 </p>
               </div>
               {['open', 'partial', 'pending_trigger'].includes(o.status) && (

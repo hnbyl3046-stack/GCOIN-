@@ -1,5 +1,5 @@
 import React from 'react';
-import { BadgeCheck, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { BadgeCheck, ChevronRight, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 
 export const NATIVE_GCO_LOGO = '/src/assets/images/gcoin_logo_emblem_1796506368969.jpg';
@@ -17,17 +17,145 @@ export function formatNum(val: string | number | null | undefined, maxDecimals =
   });
 }
 
-export function formatTimeAgo(dateStr: string | Date, lang: 'ar' | 'en'): string {
+export function formatTimeAgo(dateStr: string | Date, _lang: 'ar' | 'en' = 'ar'): string {
   const ts = new Date(dateStr).getTime();
   const diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return lang === 'ar' ? `منذ ${diffSec} ث` : `${diffSec}s ago`;
+  if (diffSec < 60) return `منذ ${diffSec} ث`;
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return lang === 'ar' ? `منذ ${diffMin} د` : `${diffMin}m ago`;
+  if (diffMin < 60) return `منذ ${diffMin} د`;
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return lang === 'ar' ? `منذ ${diffHr} س` : `${diffHr}h ago`;
+  if (diffHr < 24) return `منذ ${diffHr} س`;
   const diffDay = Math.floor(diffHr / 24);
-  return lang === 'ar' ? `منذ ${diffDay} ي` : `${diffDay}d ago`;
+  return `منذ ${diffDay} ي`;
 }
+
+export function translateStatusAr(status?: string | null): string {
+  switch (String(status || '').toLowerCase()) {
+    case 'pending':
+      return 'قيد الانتظار';
+    case 'pending_payment':
+      return 'بانتظار الدفع';
+    case 'paid':
+      return 'مدفوع';
+    case 'released':
+      return 'مكتمل ومحرّر';
+    case 'disputed':
+      return 'قيد النزاع';
+    case 'cancelled':
+    case 'canceled':
+      return 'ملغي';
+    case 'approved':
+      return 'مقبول';
+    case 'rejected':
+      return 'مرفوض';
+    case 'active':
+      return 'نشط';
+    case 'suspended':
+      return 'موقوف';
+    case 'funded':
+      return 'ممول';
+    case 'completed':
+    case 'succeeded':
+      return 'مكتمل';
+    case 'failed':
+      return 'فاشل';
+    case 'open':
+      return 'مفتوح';
+    case 'partial':
+      return 'منفّذ جزئياً';
+    case 'filled':
+      return 'منفّذ بالكامل';
+    case 'pending_trigger':
+      return 'بانتظار التفعيل';
+    case 'in_progress':
+      return 'قيد المراجعة';
+    case 'resolved':
+      return 'تم الحل';
+    case 'redeemed':
+      return 'تم الاسترداد';
+    case 'frozen':
+      return 'محجوز';
+    case 'none':
+      return 'لا يوجد';
+    default:
+      return status || '—';
+  }
+}
+
+export function translateRoleAr(role?: string | null): string {
+  switch (role) {
+    case 'super_admin':
+      return 'مدير أعلى';
+    case 'admin':
+      return 'مسؤول';
+    case 'moderator':
+      return 'مشرف';
+    case 'support':
+      return 'دعم فني';
+    case 'user':
+    default:
+      return 'مستخدم';
+  }
+}
+
+export function translateTierAr(tier?: string | null): string {
+  switch (tier) {
+    case 'Silver':
+      return 'فضية';
+    case 'Gold':
+      return 'ذهبية';
+    case 'Platinum':
+      return 'بلاتينية';
+    case 'VIP':
+      return 'كبار الشخصيات';
+    case 'Free':
+    default:
+      return 'مجانية';
+  }
+}
+
+export const MiniSparkline: React.FC<{
+  points?: number[] | null;
+  positive?: boolean;
+  width?: number;
+  height?: number;
+  className?: string;
+}> = ({ points, positive = true, width = 64, height = 24, className = '' }) => {
+  const pts = points && points.length >= 2 ? points : [1, 1];
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const span = Math.max(max - min, 1e-9);
+  const isFlat = Math.abs(max - min) < 1e-9;
+
+  const coordStr = pts
+    .map((val, idx) => {
+      const x = (idx / Math.max(1, pts.length - 1)) * (width - 4) + 2;
+      const y = isFlat ? height / 2 : height - 3 - ((val - min) / span) * (height - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+
+  const stroke = isFlat ? '#9A7209' : positive ? '#10B981' : '#EF4444';
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={`overflow-visible shrink-0 ${className}`}
+      aria-hidden="true"
+    >
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={coordStr}
+      />
+    </svg>
+  );
+};
 
 export const SubPageHeader: React.FC<{
   title: string;
@@ -35,7 +163,7 @@ export const SubPageHeader: React.FC<{
   onBack?: () => void;
   action?: React.ReactNode;
 }> = ({ title, subtitle, onBack, action }) => {
-  const { lang, navigateMore } = useApp();
+  const { navigateMore } = useApp();
   const handleBack = onBack || (() => navigateMore('hub'));
 
   return (
@@ -44,10 +172,10 @@ export const SubPageHeader: React.FC<{
         <button
           type="button"
           onClick={handleBack}
-          aria-label={lang === 'ar' ? 'رجوع' : 'Back'}
+          aria-label="رجوع"
           className="w-10 h-10 rounded-full bg-[#F1F3F5] dark:bg-slate-800 hover:bg-[#E5E7EB] dark:hover:bg-slate-700 flex items-center justify-center text-[#111827] dark:text-slate-100 shrink-0 transition"
         >
-          {lang === 'ar' ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+          <ChevronRight className="w-5 h-5" />
         </button>
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold text-[#111827] dark:text-white truncate leading-tight">
@@ -79,7 +207,7 @@ export const BottomSheet: React.FC<{
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label="إغلاق"
             className="w-9 h-9 rounded-full bg-[#F1F3F5] dark:bg-slate-800 hover:bg-[#E5E7EB] dark:hover:bg-slate-700 flex items-center justify-center text-[#111827] dark:text-slate-200 transition"
           >
             <X className="w-4 h-4" />
@@ -129,7 +257,10 @@ export const CoinAvatar: React.FC<{
 };
 
 export const VerifiedBadge: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <BadgeCheck className={`${className} text-amber-500 inline-block shrink-0`} />
+  <BadgeCheck
+    aria-label="عملة موثقة"
+    className={`${className} text-amber-500 inline-block shrink-0`}
+  />
 );
 
 export const EmptyStateCard: React.FC<{

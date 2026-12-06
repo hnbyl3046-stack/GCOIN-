@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Globe, KeyRound } from 'lucide-react';
+import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 
 export const AuthScreen: React.FC = () => {
-  const { lang, setLang, setTokenAndUser } = useApp();
+  const { setTokenAndUser } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [hasAdmin, setHasAdmin] = useState<boolean | null>(null);
 
@@ -79,31 +79,19 @@ export const AuthScreen: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8F9FB] dark:bg-[#0B0F17] text-[#111827] dark:text-slate-100 px-4 py-8">
       <div className="w-full max-w-[420px] space-y-5">
-        {/* Top bar: Language switch */}
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-            className="h-9 px-3.5 rounded-full bg-white dark:bg-[#131A26] border border-[#ECEEF2] dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 shadow-2xs"
-          >
-            <Globe className="w-3.5 h-3.5 text-[#9A7209]" />
-            <span>{lang === 'ar' ? 'EN' : 'العربية'}</span>
-          </button>
-        </div>
-
-        {/* Auth Card (Direct Login / Create Account — No Landing Page) */}
+        {/* Direct Login / Create Account — No Landing Page, 100% Arabic */}
         <div className="gc-card p-6 sm:p-7 space-y-5">
           {/* Emblem + Brand */}
           <div className="flex flex-col items-center text-center gap-2.5 pt-1">
             <img
               src="/src/assets/images/gcoin_logo_emblem_1796506368969.jpg"
-              alt="Gcoin Wallet"
+              alt="محفظة جي كوين"
               className="w-16 h-16 rounded-full object-cover ring-2 ring-[#EAB308]/40 shadow-sm"
             />
             <div>
-              <h1 className="text-xl font-extrabold tracking-tight">Gcoin Wallet</h1>
+              <h1 className="text-xl font-extrabold tracking-tight">محفظة جي كوين</h1>
               <p className="text-xs font-mono-num font-semibold text-[#9A7209] dark:text-amber-400 mt-0.5">
-                1 GCO = 1.00 USD
+                1 GCO = 1 دولار ثابت
               </p>
             </div>
           </div>
@@ -112,9 +100,7 @@ export const AuthScreen: React.FC = () => {
             <div className="rounded-2xl border border-[#EAB308]/40 bg-[#FBF8EE] dark:bg-amber-950/20 p-4 space-y-3 text-center">
               <div className="flex items-center justify-center gap-2 text-[#9A7209] dark:text-amber-400 font-bold text-sm">
                 <KeyRound className="w-4 h-4" />
-                <span>
-                  {lang === 'ar' ? 'احفظ رمز الاستعادة (يظهر مرة واحدة)' : 'Save Recovery Code (Shown Once)'}
-                </span>
+                <span>احفظ رمز الاستعادة (يظهر مرة واحدة)</span>
               </div>
               <p className="font-mono-num text-base font-bold tracking-wider select-all">
                 {issuedRecoveryCode}
@@ -124,16 +110,14 @@ export const AuthScreen: React.FC = () => {
                 onClick={() => setTokenAndUser(pendingAuth.token, pendingAuth.user)}
                 className="w-full min-h-[48px] gc-btn-gold text-sm"
               >
-                {lang === 'ar' ? 'الدخول إلى المحفظة' : 'Enter Wallet'}
+                الدخول إلى المحفظة
               </button>
             </div>
           ) : (
             <>
               {hasAdmin === false && (
                 <div className="rounded-2xl bg-[#EFFAF5] dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-300 text-center">
-                  {lang === 'ar'
-                    ? 'أول حساب يتم إنشاؤه يحصل تلقائياً على صلاحيات الإدارة العامة.'
-                    : 'The first account registered automatically receives Admin privileges.'}
+                  أول حساب يتم إنشاؤه يحصل تلقائياً على صلاحيات الإدارة العامة.
                 </div>
               )}
 
@@ -151,7 +135,7 @@ export const AuthScreen: React.FC = () => {
                       : 'font-semibold text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  {lang === 'ar' ? 'تسجيل الدخول' : 'Sign In'}
+                  تسجيل الدخول
                 </button>
                 <button
                   type="button"
@@ -166,7 +150,7 @@ export const AuthScreen: React.FC = () => {
                       : 'font-semibold text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  {lang === 'ar' ? 'إنشاء حساب' : 'Create Account'}
+                  إنشاء حساب
                 </button>
               </div>
 
@@ -176,11 +160,11 @@ export const AuthScreen: React.FC = () => {
                 </div>
               )}
 
-              {/* Email + Password ONLY (No referral code field) */}
+              {/* Email + Password ONLY */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    {lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}
+                    البريد الإلكتروني
                   </label>
                   <input
                     type="email"
@@ -195,7 +179,7 @@ export const AuthScreen: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    {lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                    كلمة المرور
                   </label>
                   <div className="relative">
                     <input
@@ -211,7 +195,7 @@ export const AuthScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowPass((v) => !v)}
-                      aria-label="Toggle password"
+                      aria-label="إظهار أو إخفاء كلمة المرور"
                       className="absolute inset-y-0 end-3 flex items-center text-slate-400 hover:text-slate-600"
                     >
                       {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -222,7 +206,7 @@ export const AuthScreen: React.FC = () => {
                 {mode === 'login' && requires2fa && (
                   <div className="rounded-2xl border border-[#EAB308]/40 bg-[#FBF8EE] dark:bg-amber-950/20 p-3 space-y-2">
                     <p className="text-xs font-semibold text-[#9A7209] dark:text-amber-400">
-                      {lang === 'ar' ? 'رمز المصادقة الثنائية' : 'Two-Factor Code'}
+                      رمز المصادقة الثنائية
                       {twoFactorHint ? ` (${twoFactorHint})` : ''}
                     </p>
                     <input
@@ -230,7 +214,7 @@ export const AuthScreen: React.FC = () => {
                       required
                       value={twoFactorCode}
                       onChange={(e) => setTwoFactorCode(e.target.value)}
-                      placeholder="6-digit code"
+                      placeholder="رمز مكوّن من 6 أرقام"
                       className="gc-input font-mono-num text-center"
                     />
                   </div>
@@ -242,14 +226,10 @@ export const AuthScreen: React.FC = () => {
                   className="w-full min-h-[50px] gc-btn-gold text-sm mt-1"
                 >
                   {loading
-                    ? '...'
+                    ? 'جاري التنفيذ...'
                     : mode === 'login'
-                    ? lang === 'ar'
-                      ? 'تسجيل الدخول'
-                      : 'Sign In'
-                    : lang === 'ar'
-                    ? 'إنشاء حساب'
-                    : 'Create Account'}
+                    ? 'تسجيل الدخول'
+                    : 'إنشاء حساب'}
                 </button>
               </form>
             </>

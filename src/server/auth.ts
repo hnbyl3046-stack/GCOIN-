@@ -199,9 +199,9 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
 }
 
 export function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
-  if (!req.authUser) return res.status(401).json({ error: 'Unauthorized' });
-  if (!['admin', 'super_admin', 'support', 'moderator'].includes(req.authUser.role)) {
-    return res.status(403).json({ error: 'Administrator privileges required' });
+  if (!req.authUser) return res.status(401).json({ error: 'تسجيل الدخول مطلوب' });
+  if (!['admin', 'super_admin'].includes(req.authUser.role)) {
+    return res.status(403).json({ error: 'صلاحيات المسؤول مطلوبة للوصول' });
   }
   next();
 }

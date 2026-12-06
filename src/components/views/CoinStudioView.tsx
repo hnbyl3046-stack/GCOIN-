@@ -2,35 +2,32 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   Award,
-  Droplets,
   Edit3,
   ExternalLink,
-  Flame,
   Globe,
   MessageCircle,
   Search,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
+import { CandlestickChart } from '../CandlestickChart.tsx';
 import {
   BottomSheet,
   CoinAvatar,
   EmptyStateCard,
   formatNum,
+  MiniSparkline,
   NATIVE_GCO_LOGO,
   SubPageHeader,
   VerifiedBadge,
 } from '../ui/PagePrimitives.tsx';
 
 export const CoinDetailView: React.FC = () => {
-  const { lang, user, selectedCoinSymbol, apiFetch, navigateMore, pushToast, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { user, selectedCoinSymbol, apiFetch, navigateMore, pushToast, wsTick } = useApp();
 
   const [detail, setDetail] = useState<any>(null);
-  const [exchangeData, setExchangeData] = useState<any>(null);
   const [userWallet, setUserWallet] = useState<any>(null);
-  const [timeframe, setTimeframe] = useState<'1m' | '5m' | '15m' | '1h' | '4h' | '1d'>('1h');
+  const [timeframe, setTimeframe] = useState<string>('1h');
   const [loading, setLoading] = useState(true);
 
   const [editOpen, setEditOpen] = useState(false);
@@ -44,7 +41,11 @@ export const CoinDetailView: React.FC = () => {
     setLoading(true);
     try {
       const [cRes, ovRes] = await Promise.all([
-        apiFetch(`/api/coins/${encodeURIComponent(selectedCoinSymbol || 'GCO')}`),
+        apiFetch(
+          `/api/coins/${encodeURIComponent(selectedCoinSymbol || 'GCO')}?timeframe=${encodeURIComponent(
+            timeframe
+          )}`
+        ),
         apiFetch('/api/overview'),
       ]);
       setDetail(cRes);
@@ -54,15 +55,6 @@ export const CoinDetailView: React.FC = () => {
       setEditTg(cRes.coin.telegramUrl || '');
       setEditTw(cRes.coin.twitterUrl || '');
       setEditWeb(cRes.coin.websiteUrl || '');
-
-      if (!cRes.coin.isNative) {
-        const exRes = await apiFetch(
-          `/api/exchange/${cRes.coin.id}?timeframe=${timeframe}`
-        ).catch(() => null);
-        setExchangeData(exRes);
-      } else {
-        setExchangeData(null);
-      }
     } catch {
       // handled gracefully
     } finally {
@@ -76,8 +68,14 @@ export const CoinDetailView: React.FC = () => {
 
   const coin = detail?.coin;
   const pool = detail?.pool;
-  const candles: Array<{ time: number; open: number; high: number; low: number; close: number }> =
-    exchangeData?.candles || [];
+  const candles: Array<{
+    time: number;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number;
+  }> = detail?.candles || [];
 
   const latestCandle = candles[candles.length - 1];
   const priceNow = Number(coin?.priceGco || 1);
@@ -104,99 +102,23 @@ export const CoinDetailView: React.FC = () => {
           websiteUrl: editWeb,
         }),
       });
-      pushToast(isAr ? 'تم تحديث بيانات العملة' : 'Coin updated', undefined, 'success');
+      pushToast('تم تحديث بيانات العملة', undefined, 'success');
       setEditOpen(false);
       loadCoin();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     } finally {
       setSavingEdit(false);
     }
   };
 
-  const tfOptions: Array<{ id: typeof timeframe; labelAr: string; labelEn: string }> = [
-    { id: '1m', labelAr: 'دقيقة', labelEn: '1m' },
-    { id: '5m', labelAr: '5 د', labelEn: '5m' },
-    { id: '15m', labelAr: '15 د', labelEn: '15m' },
-    { id: '1h', labelAr: 'ساعة', labelEn: '1h' },
-    { id: '4h', labelAr: '4 س', labelEn: '4h' },
-    { id: '1d', labelAr: 'يوم', labelEn: '1d' },
-  ];
-
-  // Build SVG polyline from candles or flat peg line
-  const renderChart = () => {
-    if (coin?.isNative || candles.length === 0) {
-      return (
-        <div className="h-44 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 flex flex-col items-center justify-center relative overflow-hidden p-4">
-          <svg viewBox="0 0 320 100" className="w-full h-24">
-            <line
-              x1="10"
-              y1="50"
-              x2="310"
-              y2="50"
-              stroke="#9A7209"
-              strokeWidth="2.5"
-              strokeDasharray={coin?.isNative ? undefined : '4 4'}
-            />
-          </svg>
-          <p className="text-xs font-bold text-[#9A7209] dark:text-amber-400">
-            {coin?.isNative
-              ? isAr
-                ? '1.00 GCO ثابت بالتصميم (1 USD)'
-                : '1.00 GCO Fixed Peg (1 USD)'
-              : isAr
-              ? `السعر الحالي ${formatNum(priceNow, 4)} GCO · بانتظار أول صفقة`
-              : `Current Price ${formatNum(priceNow, 4)} GCO · Awaiting first trade`}
-          </p>
-        </div>
-      );
-    }
-
-    const minV = Math.min(...candles.map((c) => c.low));
-    const maxV = Math.max(...candles.map((c) => c.high));
-    const range = Math.max(1e-6, maxV - minV);
-    const width = 320;
-    const height = 130;
-    const step = width / Math.max(1, candles.length);
-
-    return (
-      <div className="h-44 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 p-3 flex items-center justify-center">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full">
-          {candles.slice(-24).map((c, idx, arr) => {
-            const x = (idx + 0.5) * (width / Math.max(1, arr.length));
-            const yHigh = height - 10 - ((c.high - minV) / range) * (height - 20);
-            const yLow = height - 10 - ((c.low - minV) / range) * (height - 20);
-            const yOpen = height - 10 - ((c.open - minV) / range) * (height - 20);
-            const yClose = height - 10 - ((c.close - minV) / range) * (height - 20);
-            const bullish = c.close >= c.open;
-            const color = bullish ? '#10B981' : '#EF4444';
-            const bodyY = Math.min(yOpen, yClose);
-            const bodyH = Math.max(3, Math.abs(yClose - yOpen));
-            const barW = Math.max(4, Math.min(12, step * 0.55));
-            return (
-              <g key={c.time}>
-                <line x1={x} y1={yHigh} x2={x} y2={yLow} stroke={color} strokeWidth="1.5" />
-                <rect
-                  x={x - barW / 2}
-                  y={bodyY}
-                  width={barW}
-                  height={bodyH}
-                  rx="2"
-                  fill={color}
-                />
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-    );
-  };
+  const isVerifiedCoin = Boolean(coin?.isNative || coin?.isVerified);
 
   return (
     <div className="space-y-5">
       <SubPageHeader
         title={coin ? `${coin.symbol} · ${coin.name}` : selectedCoinSymbol}
-        subtitle={coin?.internalCoinId || (isAr ? 'تفاصيل العملة' : 'Coin Details')}
+        subtitle={coin?.internalCoinId || 'تفاصيل العملة'}
         action={
           canEdit ? (
             <button
@@ -205,7 +127,7 @@ export const CoinDetailView: React.FC = () => {
               className="gc-btn-gold-soft px-3.5 py-2 text-xs flex items-center gap-1.5"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              <span>{isAr ? 'تعديل' : 'Edit'}</span>
+              <span>تعديل</span>
             </button>
           ) : undefined
         }
@@ -213,7 +135,7 @@ export const CoinDetailView: React.FC = () => {
 
       {loading || !coin ? (
         <div className="gc-card p-8 text-center text-xs text-[#6B7280]">
-          {isAr ? 'جاري تحميل بيانات العملة...' : 'Loading coin details...'}
+          جاري تحميل بيانات العملة...
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -229,11 +151,16 @@ export const CoinDetailView: React.FC = () => {
                     size="lg"
                   />
                   <div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-lg font-extrabold text-[#111827] dark:text-white">
                         {coin.name}
                       </span>
-                      {(coin.isNative || coin.isFeatured) && <VerifiedBadge />}
+                      {isVerifiedCoin && <VerifiedBadge />}
+                      {isVerifiedCoin && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-[#9A7209] dark:text-amber-300 text-[10px] font-bold">
+                          عملة موثقة
+                        </span>
+                      )}
                     </div>
                     <p className="font-mono-num text-2xl font-extrabold text-[#9A7209] dark:text-amber-400 mt-0.5">
                       {formatNum(coin.priceGco, coin.isNative ? 2 : 6)} GCO
@@ -241,55 +168,41 @@ export const CoinDetailView: React.FC = () => {
                   </div>
                 </div>
                 {coin.isNative && (
-                  <span className="text-xs font-bold text-[#10B981]">
-                    {isAr ? 'ثابت 1 USD' : 'Fixed 1 USD'}
-                  </span>
+                  <span className="text-xs font-bold text-[#10B981]">ثابت 1 دولار</span>
                 )}
               </div>
 
-              {!coin.isNative && (
-                <div className="gc-pill-track grid grid-cols-6 gap-1">
-                  {tfOptions.map((tf) => (
-                    <button
-                      key={tf.id}
-                      type="button"
-                      onClick={() => setTimeframe(tf.id)}
-                      className={`min-h-[34px] text-[11px] transition ${
-                        timeframe === tf.id
-                          ? 'gc-pill-active'
-                          : 'text-[#6B7280] dark:text-slate-300 font-semibold'
-                      }`}
-                    >
-                      {isAr ? tf.labelAr : tf.labelEn}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {renderChart()}
+              <CandlestickChart
+                symbol={coin.symbol}
+                candles={candles}
+                timeframe={timeframe}
+                onTimeframeChange={setTimeframe}
+                hasRealTrades={detail?.hasRealTrades ?? false}
+                isNative={coin.isNative}
+              />
 
               {/* 2x2 OHLC Grid */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
-                  <p className="text-[11px] text-[#6B7280]">{isAr ? 'الافتتاح' : 'Open'}</p>
+                  <p className="text-[11px] text-[#6B7280]">الافتتاح</p>
                   <p className="font-mono-num text-sm font-bold text-[#111827] dark:text-white mt-0.5">
                     {formatNum(openPrice, 4)} GCO
                   </p>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
-                  <p className="text-[11px] text-[#6B7280]">{isAr ? 'الإغلاق' : 'Close'}</p>
+                  <p className="text-[11px] text-[#6B7280]">الإغلاق</p>
                   <p className="font-mono-num text-sm font-bold text-[#111827] dark:text-white mt-0.5">
                     {formatNum(closePrice, 4)} GCO
                   </p>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
-                  <p className="text-[11px] text-[#6B7280]">{isAr ? 'الأعلى' : 'High'}</p>
+                  <p className="text-[11px] text-[#6B7280]">الأعلى</p>
                   <p className="font-mono-num text-sm font-bold text-[#10B981] mt-0.5">
                     {formatNum(highPrice, 4)} GCO
                   </p>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900">
-                  <p className="text-[11px] text-[#6B7280]">{isAr ? 'الأدنى' : 'Low'}</p>
+                  <p className="text-[11px] text-[#6B7280]">الأدنى</p>
                   <p className="font-mono-num text-sm font-bold text-red-500 mt-0.5">
                     {formatNum(lowPrice, 4)} GCO
                   </p>
@@ -302,26 +215,26 @@ export const CoinDetailView: React.FC = () => {
           <div className="lg:col-span-5 space-y-5">
             <div className="gc-card p-5 space-y-3">
               <div className="flex justify-between text-xs">
-                <span className="text-[#6B7280]">{isAr ? 'رصيدك الحالي' : 'Your Balance'}</span>
+                <span className="text-[#6B7280]">رصيدك الحالي</span>
                 <span className="font-mono-num font-extrabold text-[#111827] dark:text-white">
                   {formatNum(userWallet?.available || 0, 4)} {coin.symbol}
                 </span>
               </div>
               <div className="flex justify-between text-xs">
-                <span className="text-[#6B7280]">{isAr ? 'المعروض الكلي' : 'Total Supply'}</span>
+                <span className="text-[#6B7280]">المعروض الكلي</span>
                 <span className="font-mono-num font-bold text-[#111827] dark:text-white">
                   {formatNum(coin.totalSupply, 2)} {coin.symbol}
                 </span>
               </div>
               <div className="flex justify-between text-xs">
-                <span className="text-[#6B7280]">{isAr ? 'الكمية المحروقة' : 'Burned Amount'}</span>
+                <span className="text-[#6B7280]">الكمية المحروقة</span>
                 <span className="font-mono-num font-bold text-amber-600">
                   {formatNum(coin.burnedAmount || 0, 2)} {coin.symbol}
                 </span>
               </div>
               {pool && (
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#6B7280]">{isAr ? 'احتياطي السيولة (GCO)' : 'Pool GCO Reserve'}</span>
+                  <span className="text-[#6B7280]">احتياطي السيولة (GCO)</span>
                   <span className="font-mono-num font-bold text-[#10B981]">
                     {formatNum(pool.reserveGco, 2)} GCO
                   </span>
@@ -336,7 +249,7 @@ export const CoinDetailView: React.FC = () => {
                     className="min-h-[44px] gc-btn-gold text-xs flex items-center justify-center gap-1.5"
                   >
                     <TrendingUp className="w-4 h-4" />
-                    <span>{isAr ? 'تداول الآن' : 'Trade Now'}</span>
+                    <span>تداول الآن</span>
                   </button>
                 ) : (
                   <button
@@ -344,7 +257,7 @@ export const CoinDetailView: React.FC = () => {
                     onClick={() => navigateMore('transfer')}
                     className="min-h-[44px] gc-btn-gold text-xs flex items-center justify-center gap-1.5"
                   >
-                    <span>{isAr ? 'تحويل GCO' : 'Transfer GCO'}</span>
+                    <span>تحويل GCO</span>
                   </button>
                 )}
                 <button
@@ -353,23 +266,21 @@ export const CoinDetailView: React.FC = () => {
                   className="min-h-[44px] gc-btn-gold-soft text-xs flex items-center justify-center gap-1.5"
                 >
                   <ArrowLeftRight className="w-4 h-4" />
-                  <span>{isAr ? 'تبديل' : 'Swap'}</span>
+                  <span>تبديل</span>
                 </button>
               </div>
             </div>
 
             {/* Description & Socials */}
             <div className="gc-card p-5 space-y-3">
-              <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-                {isAr ? 'الوصف' : 'Description'}
-              </h3>
+              <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">الوصف</h3>
               <p className="text-xs text-[#6B7280] dark:text-slate-400 leading-relaxed">
-                {coin.description || (isAr ? 'لا يوجد وصف مضاف لهذه العملة.' : 'No description added.')}
+                {coin.description || 'لا يوجد وصف مضاف لهذه العملة.'}
               </p>
 
               <div className="pt-2 border-t border-[#ECEEF2] dark:border-slate-800 space-y-2 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-[#6B7280]">{isAr ? 'المنشئ' : 'Creator'}</span>
+                  <span className="text-[#6B7280]">المنشئ</span>
                   <span className="font-bold text-[#111827] dark:text-white">
                     @{coin.creatorUsername}
                   </span>
@@ -385,7 +296,7 @@ export const CoinDetailView: React.FC = () => {
                         className="px-3 py-1.5 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-semibold text-[#111827] dark:text-white flex items-center gap-1"
                       >
                         <MessageCircle className="w-3.5 h-3.5 text-sky-500" />
-                        <span>Telegram</span>
+                        <span>تيليجرام</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
@@ -396,7 +307,7 @@ export const CoinDetailView: React.FC = () => {
                         rel="noreferrer"
                         className="px-3 py-1.5 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-semibold text-[#111827] dark:text-white flex items-center gap-1"
                       >
-                        <span>X / Twitter</span>
+                        <span>منصة إكس</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
@@ -408,7 +319,7 @@ export const CoinDetailView: React.FC = () => {
                         className="px-3 py-1.5 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-semibold text-[#111827] dark:text-white flex items-center gap-1"
                       >
                         <Globe className="w-3.5 h-3.5 text-[#9A7209]" />
-                        <span>{isAr ? 'الموقع' : 'Website'}</span>
+                        <span>الموقع</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
@@ -424,13 +335,11 @@ export const CoinDetailView: React.FC = () => {
       <BottomSheet
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title={isAr ? 'تعديل معلومات العملة' : 'Edit Coin Info'}
+        title="تعديل معلومات العملة"
       >
         <form onSubmit={handleSaveEdit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'الوصف' : 'Description'}
-            </label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">الوصف</label>
             <textarea
               rows={3}
               value={editDesc}
@@ -439,7 +348,7 @@ export const CoinDetailView: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">Telegram URL</label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">رابط تيليجرام</label>
             <input
               type="url"
               value={editTg}
@@ -449,7 +358,7 @@ export const CoinDetailView: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">X / Twitter URL</label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">رابط منصة إكس</label>
             <input
               type="url"
               value={editTw}
@@ -459,7 +368,7 @@ export const CoinDetailView: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">Website URL</label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">رابط الموقع الرسمي</label>
             <input
               type="url"
               value={editWeb}
@@ -469,7 +378,7 @@ export const CoinDetailView: React.FC = () => {
             />
           </div>
           <button type="submit" disabled={savingEdit} className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {savingEdit ? (isAr ? 'جاري الحفظ...' : 'Saving...') : isAr ? 'حفظ التغييرات' : 'Save Changes'}
+            {savingEdit ? 'جاري الحفظ...' : 'حفظ التغييرات'}
           </button>
         </form>
       </BottomSheet>
@@ -478,8 +387,7 @@ export const CoinDetailView: React.FC = () => {
 };
 
 export const CoinCreateView: React.FC = () => {
-  const { lang, apiFetch, pushToast, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, navigateMore } = useApp();
 
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
@@ -534,14 +442,10 @@ export const CoinCreateView: React.FC = () => {
             : undefined,
         }),
       });
-      pushToast(
-        isAr ? `تم إصدار عملة ${res.coin.symbol} بنجاح` : `Coin ${res.coin.symbol} issued`,
-        undefined,
-        'success'
-      );
+      pushToast(`تم إصدار عملة ${res.coin.symbol} بنجاح`, undefined, 'success');
       navigateMore('coin_detail', res.coin.symbol);
     } catch (err: any) {
-      pushToast(isAr ? 'فشل إنشاء العملة' : 'Coin creation failed', err.message, 'error');
+      pushToast('فشل إنشاء العملة', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -550,11 +454,11 @@ export const CoinCreateView: React.FC = () => {
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
       <SubPageHeader
-        title={isAr ? 'إنشاء عملة جديدة' : 'Create New Coin'}
-        subtitle={isAr ? 'إصدار عملة متكاملة مع 4 خزائن وبركة سيولة' : 'Issue coin with 4 treasuries & AMM pool'}
+        title="إنشاء عملة جديدة"
+        subtitle="إصدار عملة متكاملة مع 4 خزائن وبركة سيولة"
         action={
           <span className="px-3 py-1 rounded-full bg-[#F5EFE0] dark:bg-amber-500/20 text-[#9A7209] dark:text-amber-400 text-[11px] font-extrabold">
-            NEW
+            جديد
           </span>
         }
       />
@@ -564,21 +468,19 @@ export const CoinCreateView: React.FC = () => {
         <div className="gc-card p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                {isAr ? 'اسم العملة' : 'Coin Name'}
-              </label>
+              <label className="block text-xs font-bold text-[#6B7280] mb-1.5">اسم العملة</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={isAr ? 'مثال: Gold Star' : 'e.g. Gold Star'}
+                placeholder="مثال: نجمة الذهب"
                 className="gc-input"
               />
             </div>
             <div>
               <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                {isAr ? 'الرمز (2-12 حرف)' : 'Symbol (2-12 chars)'}
+                الرمز (2-12 حرفاً إنجليزياً)
               </label>
               <input
                 type="text"
@@ -594,7 +496,7 @@ export const CoinCreateView: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'رابط الشعار (اختياري)' : 'Logo URL (Optional)'}
+              رابط الشعار (اختياري)
             </label>
             <input
               type="url"
@@ -606,14 +508,12 @@ export const CoinCreateView: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'الوصف' : 'Description'}
-            </label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">الوصف</label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={isAr ? 'نبذة عن المشروع واستخدامات العملة...' : 'About the coin...'}
+              placeholder="نبذة عن المشروع واستخدامات العملة..."
               className="gc-input py-3"
             />
           </div>
@@ -624,7 +524,7 @@ export const CoinCreateView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                {isAr ? 'المعروض الكلي (Total Supply)' : 'Total Supply'}
+                المعروض الكلي للعملة
               </label>
               <input
                 type="number"
@@ -637,7 +537,7 @@ export const CoinCreateView: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                {isAr ? 'الكمية المحروقة المبدئية (اختياري)' : 'Burned Amount (Optional)'}
+                الكمية المحروقة المبدئية (اختياري)
               </label>
               <input
                 type="number"
@@ -650,37 +550,36 @@ export const CoinCreateView: React.FC = () => {
           </div>
 
           <div className="p-3.5 rounded-2xl bg-[#FBF8EE] dark:bg-amber-500/10 text-xs text-[#9A7209] dark:text-amber-300 font-semibold">
-            {isAr
-              ? `التوزيع التلقائي عند الإنشاء: 10% (${formatNum(Number(totalSupply || 0) * 0.1, 2)} ${symbol || 'COIN'}) لمحفظتك + 90% لخزينة العملة.`
-              : `Auto allocation: 10% (${formatNum(Number(totalSupply || 0) * 0.1, 2)}) to creator wallet + 90% to Coin Treasury.`}
+            التوزيع التلقائي عند الإنشاء: 10% ({formatNum(Number(totalSupply || 0) * 0.1, 2)}{' '}
+            {symbol || 'GCO'}) لمحفظتك + 90% لخزينة العملة.
           </div>
         </div>
 
         {/* Social Links */}
         <div className="gc-card p-5 space-y-4">
           <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'الروابط الاجتماعية (اختياري)' : 'Social Links (Optional)'}
+            الروابط الاجتماعية (اختياري)
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               type="url"
               value={telegramUrl}
               onChange={(e) => setTelegramUrl(e.target.value)}
-              placeholder="Telegram URL"
+              placeholder="رابط تيليجرام"
               className="gc-input text-xs"
             />
             <input
               type="url"
               value={twitterUrl}
               onChange={(e) => setTwitterUrl(e.target.value)}
-              placeholder="X / Twitter URL"
+              placeholder="رابط منصة إكس"
               className="gc-input text-xs"
             />
             <input
               type="url"
               value={websiteUrl}
               onChange={(e) => setWebsiteUrl(e.target.value)}
-              placeholder="Website URL"
+              placeholder="رابط الموقع الرسمي"
               className="gc-input text-xs"
             />
           </div>
@@ -690,7 +589,7 @@ export const CoinCreateView: React.FC = () => {
         <div className="gc-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-              {isAr ? 'السيولة الأولية (تحدد السعر)' : 'Initial Liquidity (Sets Price)'}
+              السيولة الأولية (تحدد السعر)
             </h3>
             <span className="font-mono-num text-xs font-bold text-[#9A7209]">
               {initialPricePreview} GCO
@@ -699,7 +598,7 @@ export const CoinCreateView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                {isAr ? 'كمية GCO للبركة (اختياري)' : 'Initial GCO Liquidity'}
+                كمية GCO للبركة (اختياري)
               </label>
               <input
                 type="number"
@@ -712,7 +611,7 @@ export const CoinCreateView: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                {isAr ? 'كمية العملة (من حصتك 10%)' : 'Initial Coin Liquidity'}
+                كمية العملة (من حصتك 10%)
               </label>
               <input
                 type="number"
@@ -727,7 +626,7 @@ export const CoinCreateView: React.FC = () => {
 
           <label className="flex items-center justify-between pt-2 border-t border-[#ECEEF2] dark:border-slate-800 cursor-pointer">
             <span className="text-xs font-bold text-[#111827] dark:text-white">
-              {isAr ? 'إطلاق حملة اكتتاب ICO مع العملة' : 'Launch ICO Campaign with Coin'}
+              إطلاق حملة اكتتاب مع العملة
             </span>
             <input
               type="checkbox"
@@ -741,7 +640,7 @@ export const CoinCreateView: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 pt-2">
               <div>
                 <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                  {isAr ? 'سعر الاكتتاب (GCO)' : 'ICO Price (GCO)'}
+                  سعر الاكتتاب (GCO)
                 </label>
                 <input
                   type="number"
@@ -753,7 +652,7 @@ export const CoinCreateView: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                  {isAr ? 'الكمية المطروحة للاكتتاب' : 'Target Supply'}
+                  الكمية المطروحة للاكتتاب
                 </label>
                 <input
                   type="number"
@@ -770,17 +669,13 @@ export const CoinCreateView: React.FC = () => {
         {/* Fee Summary & Submit */}
         <div className="gc-card p-5 space-y-4">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-[#6B7280] font-semibold">
-              {isAr ? 'رسوم إنشاء العملة' : 'Coin Creation Fee'}
-            </span>
+            <span className="text-[#6B7280] font-semibold">رسوم إنشاء العملة</span>
             <span className="font-mono-num font-extrabold text-[#111827] dark:text-white">
               5.00 GCO
             </span>
           </div>
           <button type="submit" disabled={submitting} className="w-full min-h-[50px] gc-btn-gold text-sm">
-            {submitting
-              ? isAr ? 'جاري إصدار العملة...' : 'Issuing Coin...'
-              : isAr ? 'إنشاء العملة (5 GCO)' : 'Create Coin (5 GCO)'}
+            {submitting ? 'جاري إصدار العملة...' : 'إنشاء العملة (5 GCO)'}
           </button>
         </div>
       </form>
@@ -789,8 +684,7 @@ export const CoinCreateView: React.FC = () => {
 };
 
 export const CoinsDirectoryView: React.FC = () => {
-  const { lang, apiFetch, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, navigateMore } = useApp();
   const [coins, setCoins] = useState<any[]>([]);
   const [query, setQuery] = useState('');
 
@@ -809,15 +703,15 @@ export const CoinsDirectoryView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'استكشاف العملات' : 'Explore Coins'}
-        subtitle={isAr ? `${coins.length} عملة مسجلة بالمنصة` : `${coins.length} listed coins`}
+        title="استكشاف العملات"
+        subtitle={`${coins.length} عملة مسجلة بالمنصة`}
         action={
           <button
             type="button"
             onClick={() => navigateMore('coin_create')}
             className="gc-btn-gold px-4 py-2 text-xs"
           >
-            {isAr ? '+ عملة' : '+ Coin'}
+            + عملة
           </button>
         }
       />
@@ -828,7 +722,7 @@ export const CoinsDirectoryView: React.FC = () => {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={isAr ? 'ابحث باسم العملة أو الرمز...' : 'Search by coin name or symbol...'}
+          placeholder="ابحث باسم العملة أو الرمز..."
           className="gc-input ps-11"
         />
       </div>
@@ -851,16 +745,19 @@ export const CoinsDirectoryView: React.FC = () => {
                   <span className="font-extrabold text-sm text-[#111827] dark:text-white">
                     {coin.symbol}
                   </span>
-                  {(coin.isNative || coin.isFeatured) && <VerifiedBadge className="w-3.5 h-3.5" />}
+                  {(coin.isNative || coin.isVerified) && <VerifiedBadge className="w-3.5 h-3.5" />}
                 </div>
                 <p className="text-xs text-[#6B7280] truncate">{coin.name}</p>
               </div>
             </div>
-            <div className="text-end shrink-0">
-              <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white">
-                {formatNum(coin.priceGco, 4)} GCO
-              </p>
-              <p className="text-[11px] text-[#6B7280]">@{coin.creatorUsername}</p>
+            <div className="flex items-center gap-3 shrink-0">
+              <MiniSparkline points={coin.sparkline} positive={Number(coin.priceGco) >= 1} />
+              <div className="text-end">
+                <p className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white">
+                  {formatNum(coin.priceGco, 4)} GCO
+                </p>
+                <p className="text-[11px] text-[#6B7280]">@{coin.creatorUsername}</p>
+              </div>
             </div>
           </button>
         ))}
@@ -870,8 +767,7 @@ export const CoinsDirectoryView: React.FC = () => {
 };
 
 export const FeaturedCoinsView: React.FC = () => {
-  const { lang, apiFetch, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, navigateMore } = useApp();
   const [featured, setFeatured] = useState<any[]>([]);
 
   useEffect(() => {
@@ -883,14 +779,14 @@ export const FeaturedCoinsView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'العملات المميزة' : 'Featured Coins'}
-        subtitle={isAr ? 'أبرز العملات المعتمدة في المنظومة' : 'Highlighted ecosystem assets'}
+        title="العملات المميزة والموثقة"
+        subtitle="أبرز العملات المعتمدة في المنظومة"
       />
 
       {featured.length === 0 ? (
         <EmptyStateCard
           icon={<Award className="w-7 h-7" />}
-          title={isAr ? 'لا توجد عملات مميزة بعد' : 'No featured coins yet'}
+          title="لا توجد عملات مميزة بعد"
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -908,18 +804,21 @@ export const FeaturedCoinsView: React.FC = () => {
                     <span className="font-extrabold text-base text-[#111827] dark:text-white">
                       {c.symbol}
                     </span>
-                    <VerifiedBadge />
+                    {(c.isNative || c.isVerified) && <VerifiedBadge />}
                   </div>
                   <p className="text-xs text-[#6B7280] dark:text-slate-400 truncate">{c.name}</p>
                 </div>
               </div>
-              <div className="text-end shrink-0">
-                <p className="font-mono-num text-base font-extrabold text-[#9A7209] dark:text-amber-400">
-                  {formatNum(c.priceGco, c.isNative ? 2 : 4)} GCO
-                </p>
-                <span className="text-[11px] font-bold text-[#10B981]">
-                  {c.isNative ? (isAr ? 'عملة المنصة' : 'Native') : isAr ? 'مميزة' : 'Featured'}
-                </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <MiniSparkline points={c.sparkline} positive={Number(c.priceGco) >= 1} />
+                <div className="text-end">
+                  <p className="font-mono-num text-base font-extrabold text-[#9A7209] dark:text-amber-400">
+                    {formatNum(c.priceGco, c.isNative ? 2 : 4)} GCO
+                  </p>
+                  <span className="text-[11px] font-bold text-[#10B981]">
+                    {c.isNative ? 'عملة المنصة' : c.isVerified ? 'عملة موثقة' : 'مميزة'}
+                  </span>
+                </div>
               </div>
             </button>
           ))}

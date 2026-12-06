@@ -77,19 +77,18 @@ export const PWAInstallButton: React.FC = () => {
             <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'ar' ? 'تثبيت على iPhone / iPad' : 'Install on iPhone / iPad'}
+                  تثبيت التطبيق على iPhone / iPad
                 </h3>
                 <button
                   onClick={() => setShowIOSGuide(false)}
+                  aria-label="إغلاق"
                   className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {lang === 'ar'
-                  ? '1. اضغط على زر المشاركة (Share) في شريط Safari.\n2. اختر "إضافة إلى الشاشة الرئيسية" (Add to Home Screen).'
-                  : '1. Tap the Share button in Safari toolbar.\n2. Scroll down and tap Add to Home Screen.'}
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                {'1. اضغط على زر المشاركة في شريط Safari.\n2. اختر "إضافة إلى الشاشة الرئيسية".'}
               </p>
             </div>
           </div>

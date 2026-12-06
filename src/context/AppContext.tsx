@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Lang } from '../i18n.ts';
+import { initAudioUnlock, playNotificationSound } from '../utils/sound.ts';
 
 export type MainTab = 'home' | 'wallet' | 'liquidity' | 'more';
 export type MoreView =
@@ -77,6 +78,7 @@ interface AppContextValue {
   user: UserProfile | null;
   lang: Lang;
   theme: 'dark' | 'light';
+  soundEnabled: boolean;
   activeTab: MainTab;
   moreView: MoreView;
   selectedCoinSymbol: string;
@@ -87,6 +89,8 @@ interface AppContextValue {
   setTokenAndUser: (token: string | null, user: UserProfile | null) => void;
   setLang: (lang: Lang) => void;
   toggleTheme: () => void;
+  toggleSound: () => void;
+  testNotificationSound: () => void;
   setActiveTab: (tab: MainTab) => void;
   navigateMore: (view: MoreView, coinSymbol?: string) => void;
   openMerchantReceipt: (code: string) => void;
@@ -105,9 +109,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Keep auth token strictly in React memory
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [lang, setLangState] = useState<Lang>('ar');
-  // Light Mode default matching all screenshots, Dark Mode toggle in Settings
+  // 100% Arabic RTL across the whole application
+  const [lang] = useState<Lang>('ar');
+  // Light Mode default matching design screenshots, Dark Mode toggle in Settings
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('gcoin_sound') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const soundEnabledRef = useRef(soundEnabled);
+
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [moreView, setMoreView] = useState<MoreView>('hub');
   const [selectedCoinSymbol, setSelectedCoinSymbol] = useState<string>('GCO');
@@ -118,8 +132,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    soundEnabledRef.current = soundEnabled;
+    try {
+      localStorage.setItem('gcoin_sound', soundEnabled ? 'on' : 'off');
+    } catch {
+      // ignore storage failure
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    const cleanupAudio = initAudioUnlock();
+    return cleanupAudio;
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = 'ar';
+    document.documentElement.dir = 'rtl';
   }, [lang]);
 
   useEffect(() => {
@@ -148,6 +176,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (title: string, body?: string, kind: 'info' | 'success' | 'error' = 'info') => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setToasts((prev) => [{ id, title, body, kind }, ...prev].slice(0, 4));
+      if (soundEnabledRef.current) {
+        playNotificationSound(kind);
+      }
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, 5000);
@@ -157,6 +188,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        playNotificationSound('info');
+      }
+      return next;
+    });
+  }, []);
+
+  const testNotificationSound = useCallback(() => {
+    playNotificationSound('alert');
   }, []);
 
   const apiFetch = useCallback(
@@ -171,7 +216,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const res = await fetch(url, { ...opts, headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.error || `Request failed (${res.status})`);
+        throw new Error(data?.error || `فشل الطلب (${res.status})`);
       }
       return data as T;
     },
@@ -237,13 +282,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (msg.type === 'notification:new' && msg.payload) {
             pushToast(msg.payload.title, msg.payload.body, 'success');
             setWsTick((n) => n + 1);
+          } else if (msg.type === 'market:alert_triggered') {
+            if (soundEnabledRef.current) playNotificationSound('alert');
+            setWsTick((n) => n + 1);
+          } else if (msg.type === 'p2p:trade_updated' || msg.type === 'p2p:message') {
+            if (soundEnabledRef.current) playNotificationSound('info');
+            setWsTick((n) => n + 1);
           } else if (
             msg.type === 'wallet:updated' ||
             msg.type === 'market:trade' ||
-            msg.type === 'market:orderbook' ||
-            msg.type === 'market:alert_triggered' ||
-            msg.type === 'p2p:trade_updated' ||
-            msg.type === 'p2p:message'
+            msg.type === 'market:orderbook'
           ) {
             setWsTick((n) => n + 1);
           }
@@ -287,6 +335,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         user,
         lang,
         theme,
+        soundEnabled,
         activeTab,
         moreView,
         selectedCoinSymbol,
@@ -295,8 +344,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toasts,
         wsTick,
         setTokenAndUser,
-        setLang: setLangState,
+        setLang: () => {},
         toggleTheme: () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')),
+        toggleSound,
+        testNotificationSound,
         setActiveTab,
         navigateMore,
         openMerchantReceipt,

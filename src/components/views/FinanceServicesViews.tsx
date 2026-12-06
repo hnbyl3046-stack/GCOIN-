@@ -24,12 +24,12 @@ import {
   formatNum,
   formatTimeAgo,
   SubPageHeader,
+  translateStatusAr,
   VerifiedBadge,
 } from '../ui/PagePrimitives.tsx';
 
 export const TransferView: React.FC = () => {
-  const { lang, apiFetch, pushToast, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, navigateMore } = useApp();
 
   const [wallets, setWallets] = useState<any[]>([]);
   const [coins, setCoins] = useState<any[]>([]);
@@ -90,14 +90,14 @@ export const TransferView: React.FC = () => {
           note,
         }),
       });
-      pushToast(isAr ? 'تم تنفيذ التحويل بنجاح' : 'Transfer completed', undefined, 'success');
+      pushToast('تم تنفيذ التحويل بنجاح', undefined, 'success');
       setReviewOpen(false);
       setAmount('');
       setRecipientIdentifier('');
       setNote('');
       navigateMore('transactions');
     } catch (err: any) {
-      pushToast(isAr ? 'فشل التحويل' : 'Transfer failed', err.message, 'error');
+      pushToast('فشل التحويل', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -106,16 +106,13 @@ export const TransferView: React.FC = () => {
   return (
     <div className="space-y-5 max-w-xl mx-auto">
       <SubPageHeader
-        title={isAr ? 'تحويل' : 'Transfer'}
-        subtitle={isAr ? 'إرسال فوري عبر اسم المستخدم أو المعرّف' : 'Instant peer transfer'}
+        title="تحويل"
+        subtitle="إرسال فوري عبر اسم المستخدم أو المعرّف"
       />
 
       <div className="gc-card p-5 space-y-5">
-        {/* Coin selector */}
         <div>
-          <label className="block text-xs font-bold text-[#6B7280] mb-2">
-            {isAr ? 'العملة' : 'Coin'}
-          </label>
+          <label className="block text-xs font-bold text-[#6B7280] mb-2">العملة</label>
           <select
             value={coinId}
             onChange={(e) => setCoinId(Number(e.target.value))}
@@ -132,11 +129,8 @@ export const TransferView: React.FC = () => {
           </select>
         </div>
 
-        {/* Amount + Max button */}
         <div>
-          <label className="block text-xs font-bold text-[#6B7280] mb-2">
-            {isAr ? 'المبلغ' : 'Amount'}
-          </label>
+          <label className="block text-xs font-bold text-[#6B7280] mb-2">المبلغ</label>
           <div className="relative flex items-center">
             <input
               type="number"
@@ -151,7 +145,7 @@ export const TransferView: React.FC = () => {
               onClick={() => setPct(1)}
               className="absolute end-2.5 px-3 py-1.5 rounded-full bg-[#F5EFE0] dark:bg-amber-500/20 text-[#9A7209] dark:text-amber-400 text-xs font-bold"
             >
-              {isAr ? 'الأقصى' : 'MAX'}
+              الأقصى
             </button>
           </div>
 
@@ -169,16 +163,13 @@ export const TransferView: React.FC = () => {
           </div>
         </div>
 
-        {/* Recipient Identifier + Search Button */}
         <div>
-          <label className="block text-xs font-bold text-[#6B7280] mb-2">
-            {isAr ? 'معرف المستلم' : 'Recipient ID / Username'}
-          </label>
+          <label className="block text-xs font-bold text-[#6B7280] mb-2">معرف المستلم</label>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              aria-label={isAr ? 'بحث عن مستخدم' : 'Search user'}
+              aria-label="بحث عن مستخدم"
               className="w-12 h-12 rounded-2xl bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center text-[#111827] dark:text-white shrink-0"
             >
               <Search className="w-4 h-4" />
@@ -187,25 +178,24 @@ export const TransferView: React.FC = () => {
               type="text"
               value={recipientIdentifier}
               onChange={(e) => setRecipientIdentifier(e.target.value)}
-              placeholder={isAr ? 'مثال: ahmed12 أو GC-...' : 'e.g. ahmed12 or GC-...'}
+              placeholder="اسم المستخدم أو رقم الحساب"
               className="gc-input flex-1"
             />
           </div>
           <p className="text-[11px] text-[#6B7280] mt-1.5">
-            {isAr ? 'ابحث بالمعرف الداخلي أو رقم الحساب' : 'Search by username or account UID'}
+            ابحث بالمعرف الداخلي أو اسم المستخدم
           </p>
         </div>
 
-        {/* Fee & Balance Box */}
         <div className="p-4 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 space-y-2 text-xs">
           <div className="flex justify-between">
-            <span className="text-[#6B7280]">{isAr ? 'رسوم التحويل' : 'Transfer Fee'}</span>
+            <span className="text-[#6B7280]">رسوم التحويل</span>
             <span className="font-mono-num font-extrabold text-[#111827] dark:text-white">
               0.5 GCO
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-[#6B7280]">{isAr ? 'رصيدك من GCO' : 'Your GCO Balance'}</span>
+            <span className="text-[#6B7280]">رصيدك من GCO</span>
             <span className="font-mono-num font-bold text-[#111827] dark:text-white">
               {formatNum(gcoWallet?.available || 0, 2)}
             </span>
@@ -219,30 +209,29 @@ export const TransferView: React.FC = () => {
           className="w-full min-h-[50px] gc-btn-gold text-sm flex items-center justify-center gap-2"
         >
           <ArrowUpRight className="w-4 h-4" />
-          <span>{isAr ? 'مراجعة التحويل' : 'Review Transfer'}</span>
+          <span>مراجعة التحويل</span>
         </button>
       </div>
 
-      {/* Review Sheet */}
       <BottomSheet
         open={reviewOpen}
         onClose={() => setReviewOpen(false)}
-        title={isAr ? 'تأكيد التحويل' : 'Confirm Transfer'}
+        title="تأكيد التحويل"
       >
         <div className="space-y-4">
           <div className="p-4 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 space-y-2.5 text-xs">
             <div className="flex justify-between">
-              <span className="text-[#6B7280]">{isAr ? 'المستلم' : 'Recipient'}</span>
+              <span className="text-[#6B7280]">المستلم</span>
               <span className="font-bold text-[#111827] dark:text-white">{recipientIdentifier}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#6B7280]">{isAr ? 'المبلغ' : 'Amount'}</span>
+              <span className="text-[#6B7280]">المبلغ</span>
               <span className="font-mono-num font-extrabold text-[#111827] dark:text-white">
                 {amount} {selectedCoin?.symbol}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#6B7280]">{isAr ? 'رسوم المنصة' : 'Fee'}</span>
+              <span className="text-[#6B7280]">رسوم المنصة</span>
               <span className="font-mono-num font-bold text-[#9A7209]">0.5 GCO</span>
             </div>
           </div>
@@ -251,7 +240,7 @@ export const TransferView: React.FC = () => {
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note (optional)'}
+            placeholder="ملاحظة (اختياري)"
             className="gc-input"
           />
 
@@ -261,23 +250,22 @@ export const TransferView: React.FC = () => {
             onClick={handleConfirm}
             className="w-full min-h-[48px] gc-btn-gold text-sm"
           >
-            {submitting ? (isAr ? 'جاري التنفيذ...' : 'Sending...') : isAr ? 'إرسال الآن' : 'Send Now'}
+            {submitting ? 'جاري التنفيذ...' : 'إرسال الآن'}
           </button>
         </div>
       </BottomSheet>
 
-      {/* Search User Sheet */}
       <BottomSheet
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
-        title={isAr ? 'اختر المستلم' : 'Select Recipient'}
+        title="اختر المستلم"
       >
         <div className="space-y-3">
           <input
             type="text"
             value={userQuery}
             onChange={(e) => setUserQuery(e.target.value)}
-            placeholder={isAr ? 'اكتب اسم المستخدم أو المعرف...' : 'Type username or UID...'}
+            placeholder="اكتب اسم المستخدم أو المعرف..."
             className="gc-input"
           />
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
@@ -307,12 +295,11 @@ export const TransferView: React.FC = () => {
 };
 
 export const DepositView: React.FC = () => {
-  const { lang, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [type, setType] = useState<'deposit' | 'withdrawal'>('deposit');
   const [amount, setAmount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('Zain Cash');
+  const [paymentMethod, setPaymentMethod] = useState('زين كاش');
   const [paymentDetails, setPaymentDetails] = useState('');
   const [proofReference, setProofReference] = useState('');
   const [requests, setRequests] = useState<any[]>([]);
@@ -342,17 +329,13 @@ export const DepositView: React.FC = () => {
           proofReference,
         }),
       });
-      pushToast(
-        isAr ? 'تم إرسال الطلب للمراجعة بنجاح' : 'Request submitted for review',
-        undefined,
-        'success'
-      );
+      pushToast('تم إرسال الطلب للمراجعة بنجاح', undefined, 'success');
       setAmount('');
       setPaymentDetails('');
       setProofReference('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر إرسال الطلب', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -361,8 +344,8 @@ export const DepositView: React.FC = () => {
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
       <SubPageHeader
-        title={isAr ? 'إيداع وسحب GCO' : 'Deposit & Withdraw GCO'}
-        subtitle={isAr ? 'شحن أو سحب الرصيد المرتبط بالدولار (1 GCO = 1 USD)' : '1 GCO = 1 USD'}
+        title="إيداع وسحب GCO"
+        subtitle="شحن أو سحب الرصيد المرتبط بالدولار (1 GCO = 1 دولار)"
       />
 
       <div className="gc-pill-track grid grid-cols-2 gap-1">
@@ -371,21 +354,21 @@ export const DepositView: React.FC = () => {
           onClick={() => setType('deposit')}
           className={`min-h-[42px] text-xs ${type === 'deposit' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'إيداع GCO' : 'Deposit GCO'}
+          إيداع GCO
         </button>
         <button
           type="button"
           onClick={() => setType('withdrawal')}
           className={`min-h-[42px] text-xs ${type === 'withdrawal' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
         >
-          {isAr ? 'سحب GCO' : 'Withdraw GCO'}
+          سحب GCO
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="gc-card p-5 space-y-4">
         <div>
           <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-            {isAr ? 'المبلغ (GCO / USD)' : 'Amount (GCO / USD)'}
+            المبلغ (GCO / دولار)
           </label>
           <input
             type="number"
@@ -399,34 +382,30 @@ export const DepositView: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-            {isAr ? 'وسيلة الدفع' : 'Payment Method'}
-          </label>
+          <label className="block text-xs font-bold text-[#6B7280] mb-1.5">وسيلة الدفع</label>
           <select
             value={paymentMethod}
             onChange={(e) => setPaymentMethod(e.target.value)}
             className="gc-input"
           >
-            <option value="Zain Cash">Zain Cash</option>
-            <option value="Asia Hawala">Asia Hawala</option>
-            <option value="FIB">First Iraqi Bank (FIB)</option>
-            <option value="Bank Transfer">{isAr ? 'تحويل بنكي' : 'Bank Transfer'}</option>
-            <option value="USDT TRC20">USDT TRC20</option>
+            <option value="زين كاش">زين كاش</option>
+            <option value="آسيا حوالة">آسيا حوالة</option>
+            <option value="مصرف العراق الأول">مصرف العراق الأول</option>
+            <option value="تحويل بنكي">تحويل بنكي</option>
+            <option value="USDT TRC20">تحويل رقمي USDT</option>
           </select>
         </div>
 
         <div>
           <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-            {type === 'deposit'
-              ? isAr ? 'رقم المحفظة / الحساب المرسِل' : 'Sender Account / Phone'
-              : isAr ? 'رقم المحفظة / الحساب المستلِم' : 'Destination Account'}
+            {type === 'deposit' ? 'رقم المحفظة / الحساب المرسِل' : 'رقم المحفظة / الحساب المستلِم'}
           </label>
           <input
             type="text"
             required
             value={paymentDetails}
             onChange={(e) => setPaymentDetails(e.target.value)}
-            placeholder={isAr ? 'مثال: 0770...' : 'Account details'}
+            placeholder="مثال: 0770..."
             className="gc-input"
           />
         </div>
@@ -434,13 +413,13 @@ export const DepositView: React.FC = () => {
         {type === 'deposit' && (
           <div>
             <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'رقم المرجع / الإيصال' : 'Receipt / Proof Reference'}
+              رقم المرجع / الإيصال
             </label>
             <input
               type="text"
               value={proofReference}
               onChange={(e) => setProofReference(e.target.value)}
-              placeholder="REF-..."
+              placeholder="رقم الحوالة المرجعي"
               className="gc-input font-mono-num"
             />
           </div>
@@ -448,30 +427,28 @@ export const DepositView: React.FC = () => {
 
         <button type="submit" disabled={submitting} className="w-full min-h-[48px] gc-btn-gold text-sm">
           {submitting
-            ? isAr ? 'جاري الإرسال...' : 'Submitting...'
+            ? 'جاري الإرسال...'
             : type === 'deposit'
-            ? isAr ? 'إرسال طلب الإيداع' : 'Submit Deposit'
-            : isAr ? 'إرسال طلب السحب' : 'Submit Withdrawal'}
+            ? 'إرسال طلب الإيداع'
+            : 'إرسال طلب السحب'}
         </button>
       </form>
 
       <div className="gc-card p-5 space-y-3">
-        <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-          {isAr ? 'سجل الطلبات' : 'Request History'}
-        </h3>
+        <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">سجل الطلبات</h3>
         {requests.length === 0 ? (
-          <p className="text-xs text-[#6B7280]">{isAr ? 'لا توجد طلبات بعد.' : 'No requests yet.'}</p>
+          <p className="text-xs text-[#6B7280]">لا توجد طلبات بعد.</p>
         ) : (
           <div className="divide-y divide-[#ECEEF2] dark:divide-slate-800">
             {requests.map((r) => (
               <div key={r.id} className="py-3 flex items-center justify-between text-xs">
                 <div>
                   <p className="font-bold text-[#111827] dark:text-white">
-                    {r.kind === 'deposit' ? (isAr ? 'إيداع' : 'Deposit') : isAr ? 'سحب' : 'Withdraw'} ·{' '}
-                    <span className="font-mono-num">{formatNum(r.amountGco, 2)} GCO</span>
+                    {r.type === 'deposit' ? 'إيداع' : 'سحب'} ·{' '}
+                    <span className="font-mono-num">{formatNum(r.amount, 2)} GCO</span>
                   </p>
                   <p className="text-[#6B7280] mt-0.5">
-                    {r.method} · {r.accountDetails}
+                    {r.paymentMethod} · {r.paymentDetails}
                   </p>
                 </div>
                 <span
@@ -483,7 +460,7 @@ export const DepositView: React.FC = () => {
                       : 'text-[#9A7209]'
                   }`}
                 >
-                  {r.status}
+                  {translateStatusAr(r.status)}
                 </span>
               </div>
             ))}
@@ -495,8 +472,7 @@ export const DepositView: React.FC = () => {
 };
 
 export const TransactionsView: React.FC = () => {
-  const { lang, apiFetch, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, wsTick } = useApp();
 
   const [entries, setEntries] = useState<any[]>([]);
   const [filter, setFilter] = useState<'all' | 'in' | 'out' | 'fees'>('all');
@@ -526,9 +502,8 @@ export const TransactionsView: React.FC = () => {
     return true;
   });
 
-  // Group by date
   const grouped = filtered.reduce<Record<string, any[]>>((acc, row) => {
-    const d = new Date(row.entry.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
+    const d = new Date(row.entry.createdAt).toLocaleDateString('ar-SA', {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
@@ -541,16 +516,16 @@ export const TransactionsView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'سجل المعاملات' : 'Transaction History'}
-        subtitle={`${filtered.length} ${isAr ? 'حركة' : 'entries'}`}
+        title="سجل المعاملات"
+        subtitle={`${filtered.length} حركة`}
       />
 
       <div className="gc-pill-track grid grid-cols-4 gap-1">
         {[
-          { id: 'all', ar: 'الكل', en: 'All' },
-          { id: 'in', ar: 'وارد', en: 'In' },
-          { id: 'out', ar: 'صادر', en: 'Out' },
-          { id: 'fees', ar: 'رسوم', en: 'Fees' },
+          { id: 'all', ar: 'الكل' },
+          { id: 'in', ar: 'وارد' },
+          { id: 'out', ar: 'صادر' },
+          { id: 'fees', ar: 'رسوم' },
         ].map((f) => (
           <button
             key={f.id}
@@ -558,21 +533,20 @@ export const TransactionsView: React.FC = () => {
             onClick={() => setFilter(f.id as any)}
             className={`min-h-[38px] text-xs ${filter === f.id ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
           >
-            {isAr ? f.ar : f.en}
+            {f.ar}
           </button>
         ))}
       </div>
 
-      {/* 2 Summary Cards */}
       <div className="grid grid-cols-2 gap-3">
         <div className="gc-card p-4">
-          <p className="text-xs text-[#6B7280]">{isAr ? 'إجمالي الوارد' : 'Total Inflow'}</p>
+          <p className="text-xs text-[#6B7280]">إجمالي الوارد</p>
           <p className="font-mono-num text-xl font-extrabold text-[#10B981] mt-1">
             {formatNum(totalIn, 2)}
           </p>
         </div>
         <div className="gc-card p-4">
-          <p className="text-xs text-[#6B7280]">{isAr ? 'إجمالي الصادر' : 'Total Outflow'}</p>
+          <p className="text-xs text-[#6B7280]">إجمالي الصادر</p>
           <p className="font-mono-num text-xl font-extrabold text-[#9A7209] mt-1">
             {formatNum(totalOut, 2)}
           </p>
@@ -580,14 +554,9 @@ export const TransactionsView: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">
-          {isAr ? 'جاري التحميل...' : 'Loading...'}
-        </div>
+        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">جاري التحميل...</div>
       ) : Object.keys(grouped).length === 0 ? (
-        <EmptyStateCard
-          icon={<Wallet className="w-7 h-7" />}
-          title={isAr ? 'لا توجد معاملات مطابقة' : 'No matching entries'}
-        />
+        <EmptyStateCard icon={<Wallet className="w-7 h-7" />} title="لا توجد معاملات مطابقة" />
       ) : (
         <div className="space-y-4">
           {Object.entries(grouped).map(([dateLabel, items]) => (
@@ -618,7 +587,7 @@ export const TransactionsView: React.FC = () => {
                             {row.tx.description || row.tx.txType}
                           </p>
                           <p className="text-[11px] text-[#6B7280] mt-0.5">
-                            {formatTimeAgo(row.entry.createdAt, lang)} · {row.tx.txRef}
+                            {formatTimeAgo(row.entry.createdAt)} · {row.tx.txRef}
                           </p>
                         </div>
                       </div>
@@ -646,8 +615,7 @@ export const TransactionsView: React.FC = () => {
 };
 
 export const BudgetView: React.FC = () => {
-  const { lang, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [monthKey, setMonthKey] = useState(() => new Date().toISOString().slice(0, 7));
   const [data, setData] = useState<any>(null);
@@ -692,13 +660,13 @@ export const BudgetView: React.FC = () => {
           entryDate: `${monthKey}-${new Date().toISOString().slice(8, 10)}`,
         }),
       });
-      pushToast(isAr ? 'تمت إضافة الحركة' : 'Entry added', undefined, 'success');
+      pushToast('تمت إضافة الحركة', undefined, 'success');
       setEntryOpen(false);
       setAmountGco('');
       setNote('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     }
   };
 
@@ -709,12 +677,12 @@ export const BudgetView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ category: limitCategory, limitGco, monthKey }),
       });
-      pushToast(isAr ? 'تم حفظ حد الإنفاق الشهري' : 'Spending limit saved', undefined, 'success');
+      pushToast('تم حفظ حد الإنفاق الشهري', undefined, 'success');
       setLimitOpen(false);
       setLimitGco('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ', err.message, 'error');
     }
   };
 
@@ -732,8 +700,8 @@ export const BudgetView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الميزانية الشخصية' : 'Personal Budget'}
-        subtitle={isAr ? 'تتبع الدخل والمصروفات وحدود الإنفاق' : 'Income, expenses & limits'}
+        title="الميزانية الشخصية"
+        subtitle="تتبع الدخل والمصروفات وحدود الإنفاق"
         action={
           <button
             type="button"
@@ -741,19 +709,19 @@ export const BudgetView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'حركة' : 'Entry'}</span>
+            <span>حركة</span>
           </button>
         }
       />
 
-      {/* Month Navigator */}
       <div className="flex items-center justify-between gc-card px-4 py-3">
         <button
           type="button"
           onClick={() => shiftMonth(-1)}
+          aria-label="الشهر السابق"
           className="w-9 h-9 rounded-full bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center"
         >
-          {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          <ChevronRight className="w-4 h-4" />
         </button>
         <span className="font-mono-num text-sm font-extrabold text-[#111827] dark:text-white">
           {monthKey}
@@ -761,29 +729,29 @@ export const BudgetView: React.FC = () => {
         <button
           type="button"
           onClick={() => shiftMonth(1)}
+          aria-label="الشهر التالي"
           className="w-9 h-9 rounded-full bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center"
         >
-          {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          <ChevronLeft className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Pastel Net Card */}
       <div className="gc-hero-pastel p-5 space-y-4">
         <div>
-          <p className="text-xs text-[#6B7280]">{isAr ? 'صافي الشهر' : 'Monthly Net'}</p>
+          <p className="text-xs text-[#6B7280]">صافي الشهر</p>
           <p className="font-mono-num text-3xl font-extrabold text-[#111827] dark:text-white mt-1">
             {formatNum(summary.netGco, 2)} GCO
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-[#ECEEF2] dark:border-slate-800">
           <div>
-            <p className="text-[#6B7280]">{isAr ? 'الإيرادات' : 'Income'}</p>
+            <p className="text-[#6B7280]">الإيرادات</p>
             <p className="font-mono-num font-extrabold text-[#10B981] mt-0.5">
               +{formatNum(summary.incomeGco, 2)} GCO
             </p>
           </div>
           <div>
-            <p className="text-[#6B7280]">{isAr ? 'المصروفات' : 'Expenses'}</p>
+            <p className="text-[#6B7280]">المصروفات</p>
             <p className="font-mono-num font-extrabold text-red-500 mt-0.5">
               -{formatNum(summary.expenseGco, 2)} GCO
             </p>
@@ -791,24 +759,19 @@ export const BudgetView: React.FC = () => {
         </div>
       </div>
 
-      {/* Spending Limits */}
       <div className="gc-card p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'حدود الإنفاق' : 'Spending Limits'}
-          </h3>
+          <h3 className="text-sm font-extrabold text-[#111827] dark:text-white">حدود الإنفاق</h3>
           <button
             type="button"
             onClick={() => setLimitOpen(true)}
             className="text-xs font-bold text-[#9A7209] hover:underline"
           >
-            {isAr ? '+ إضافة حد' : '+ Add Limit'}
+            + إضافة حد
           </button>
         </div>
         {limits.length === 0 ? (
-          <p className="text-xs text-[#6B7280]">
-            {isAr ? 'لم يتم تحديد سقوف إنفاق لهذا الشهر بعد.' : 'No monthly limits set yet.'}
-          </p>
+          <p className="text-xs text-[#6B7280]">لم يتم تحديد سقوف إنفاق لهذا الشهر بعد.</p>
         ) : (
           <div className="space-y-3">
             {limits.map((l: any) => {
@@ -837,12 +800,11 @@ export const BudgetView: React.FC = () => {
         )}
       </div>
 
-      {/* Filter & Entries */}
       <div className="gc-pill-track grid grid-cols-3 gap-1">
         {[
-          { id: 'all', ar: 'الكل', en: 'All' },
-          { id: 'expense', ar: 'مصروف', en: 'Expense' },
-          { id: 'income', ar: 'إيراد', en: 'Income' },
+          { id: 'all', ar: 'الكل' },
+          { id: 'expense', ar: 'مصروف' },
+          { id: 'income', ar: 'إيراد' },
         ].map((f) => (
           <button
             key={f.id}
@@ -850,16 +812,13 @@ export const BudgetView: React.FC = () => {
             onClick={() => setFilter(f.id as any)}
             className={`min-h-[38px] text-xs ${filter === f.id ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
           >
-            {isAr ? f.ar : f.en}
+            {f.ar}
           </button>
         ))}
       </div>
 
       {entries.length === 0 ? (
-        <EmptyStateCard
-          icon={<PiggyBank className="w-7 h-7" />}
-          title={isAr ? 'لا توجد حركات مسجلة' : 'No budget entries yet'}
-        />
+        <EmptyStateCard icon={<PiggyBank className="w-7 h-7" />} title="لا توجد حركات مسجلة" />
       ) : (
         <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800">
           {entries.map((entry: any) => (
@@ -882,6 +841,7 @@ export const BudgetView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => deleteEntry(entry.id)}
+                  aria-label="حذف الحركة"
                   className="text-slate-400 hover:text-red-500"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -892,12 +852,7 @@ export const BudgetView: React.FC = () => {
         </div>
       )}
 
-      {/* Add Entry Sheet */}
-      <BottomSheet
-        open={entryOpen}
-        onClose={() => setEntryOpen(false)}
-        title={isAr ? 'إضافة حركة ميزانية' : 'Add Budget Entry'}
-      >
+      <BottomSheet open={entryOpen} onClose={() => setEntryOpen(false)} title="إضافة حركة ميزانية">
         <form onSubmit={addEntry} className="space-y-3.5">
           <div className="gc-pill-track grid grid-cols-2 gap-1">
             <button
@@ -905,14 +860,14 @@ export const BudgetView: React.FC = () => {
               onClick={() => setEntryType('expense')}
               className={`min-h-[38px] text-xs ${entryType === 'expense' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
             >
-              {isAr ? 'مصروف' : 'Expense'}
+              مصروف
             </button>
             <button
               type="button"
               onClick={() => setEntryType('income')}
               className={`min-h-[38px] text-xs ${entryType === 'income' ? 'gc-pill-active' : 'font-semibold text-[#6B7280]'}`}
             >
-              {isAr ? 'إيراد' : 'Income'}
+              إيراد
             </button>
           </div>
           <input
@@ -920,7 +875,7 @@ export const BudgetView: React.FC = () => {
             required
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            placeholder={isAr ? 'الفئة' : 'Category'}
+            placeholder="الفئة"
             className="gc-input"
           />
           <input
@@ -929,35 +884,30 @@ export const BudgetView: React.FC = () => {
             required
             value={amountGco}
             onChange={(e) => setAmountGco(e.target.value)}
-            placeholder={isAr ? 'المبلغ GCO' : 'Amount GCO'}
+            placeholder="المبلغ GCO"
             className="gc-input font-mono-num"
           />
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note'}
+            placeholder="ملاحظة (اختياري)"
             className="gc-input"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'حفظ' : 'Save'}
+            حفظ
           </button>
         </form>
       </BottomSheet>
 
-      {/* Add Limit Sheet */}
-      <BottomSheet
-        open={limitOpen}
-        onClose={() => setLimitOpen(false)}
-        title={isAr ? 'تحديد سقف إنفاق شهري' : 'Set Monthly Limit'}
-      >
+      <BottomSheet open={limitOpen} onClose={() => setLimitOpen(false)} title="تحديد سقف إنفاق شهري">
         <form onSubmit={addLimit} className="space-y-3.5">
           <input
             type="text"
             required
             value={limitCategory}
             onChange={(e) => setLimitCategory(e.target.value)}
-            placeholder={isAr ? 'الفئة' : 'Category'}
+            placeholder="الفئة"
             className="gc-input"
           />
           <input
@@ -966,11 +916,11 @@ export const BudgetView: React.FC = () => {
             required
             value={limitGco}
             onChange={(e) => setLimitGco(e.target.value)}
-            placeholder={isAr ? 'الحد الأقصى GCO' : 'Limit GCO'}
+            placeholder="الحد الأقصى GCO"
             className="gc-input font-mono-num"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'حفظ الحد' : 'Save Limit'}
+            حفظ الحد
           </button>
         </form>
       </BottomSheet>
@@ -979,8 +929,7 @@ export const BudgetView: React.FC = () => {
 };
 
 export const PortfolioAnalysisView: React.FC = () => {
-  const { lang, apiFetch, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, navigateMore } = useApp();
   const [data, setData] = useState<any>(null);
 
   const load = useCallback(() => {
@@ -996,12 +945,13 @@ export const PortfolioAnalysisView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'تحليل المحفظة' : 'Portfolio Analysis'}
-        subtitle={isAr ? 'الأرباح المحققة وغير المحققة وتوزيع الأصول' : 'P&L and asset breakdown'}
+        title="تحليل المحفظة"
+        subtitle="الأرباح المحققة وغير المحققة وتوزيع الأصول"
         action={
           <button
             type="button"
             onClick={load}
+            aria-label="تحديث التحليل"
             className="w-10 h-10 rounded-full bg-[#F1F3F5] dark:bg-slate-800 flex items-center justify-center"
           >
             <RefreshCw className="w-4 h-4" />
@@ -1011,20 +961,20 @@ export const PortfolioAnalysisView: React.FC = () => {
 
       <div className="gc-hero-pastel p-6 space-y-4">
         <div>
-          <p className="text-xs text-[#6B7280]">{isAr ? 'إجمالي قيمة المحفظة' : 'Total Portfolio Value'}</p>
+          <p className="text-xs text-[#6B7280]">إجمالي قيمة المحفظة</p>
           <p className="font-mono-num text-3xl font-extrabold text-[#111827] dark:text-white mt-1">
             ${formatNum(data?.totalUsd || 0, 2)}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#ECEEF2] dark:border-slate-800 text-xs">
           <div>
-            <p className="text-[#6B7280]">{isAr ? 'ربح محقق' : 'Realized P&L'}</p>
+            <p className="text-[#6B7280]">ربح محقق</p>
             <p className="font-mono-num font-extrabold text-[#10B981] mt-0.5">
               {formatNum(data?.realizedProfitGco || 0, 2)} GCO
             </p>
           </div>
           <div>
-            <p className="text-[#6B7280]">{isAr ? 'ربح غير محقق' : 'Unrealized P&L'}</p>
+            <p className="text-[#6B7280]">ربح غير محقق</p>
             <p className="font-mono-num font-extrabold text-[#9A7209] mt-0.5">
               {formatNum(data?.unrealizedProfitGco || 0, 2)} GCO
             </p>
@@ -1034,9 +984,7 @@ export const PortfolioAnalysisView: React.FC = () => {
 
       <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800">
         {(data?.assets || []).length === 0 ? (
-          <div className="p-6 text-center text-xs text-[#6B7280]">
-            {isAr ? 'لا توجد أصول برصيد حالياً.' : 'No positive asset balances.'}
-          </div>
+          <div className="p-6 text-center text-xs text-[#6B7280]">لا توجد أصول برصيد حالياً.</div>
         ) : (
           data.assets.map((a: any) => (
             <button
@@ -1073,8 +1021,7 @@ export const PortfolioAnalysisView: React.FC = () => {
 };
 
 export const ScheduledTransfersView: React.FC = () => {
-  const { lang, apiFetch, pushToast } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast } = useApp();
 
   const [items, setItems] = useState<any[]>([]);
   const [coins, setCoins] = useState<any[]>([]);
@@ -1106,14 +1053,14 @@ export const ScheduledTransfersView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ recipientIdentifier, coinId, amount, intervalDays, note }),
       });
-      pushToast(isAr ? 'تمت جدولة التحويل' : 'Scheduled transfer created', undefined, 'success');
+      pushToast('تمت جدولة التحويل', undefined, 'success');
       setOpen(false);
       setRecipientIdentifier('');
       setAmount('');
       setNote('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ في الجدولة', err.message, 'error');
     }
   };
 
@@ -1125,8 +1072,8 @@ export const ScheduledTransfersView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'التحويلات المجدولة' : 'Scheduled Transfers'}
-        subtitle={isAr ? 'إرسال دفعات متكررة تلقائياً' : 'Automated recurring transfers'}
+        title="التحويلات المجدولة"
+        subtitle="إرسال دفعات متكررة تلقائياً"
         action={
           <button
             type="button"
@@ -1134,38 +1081,33 @@ export const ScheduledTransfersView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'جديد' : 'New'}</span>
+            <span>جديد</span>
           </button>
         }
       />
 
       <div className="gc-card p-4 text-xs text-[#6B7280] dark:text-slate-300">
-        {isAr
-          ? 'يتم تنفيذ التحويلات المجدولة تلقائياً عبر المهام الخلفية للخادم وفق التكرار المحدد.'
-          : 'Scheduled transfers are automatically executed by the server scheduler.'}
+        يتم تنفيذ التحويلات المجدولة تلقائياً عبر المهام الخلفية للخادم وفق التكرار المحدد.
       </div>
 
       {items.length === 0 ? (
-        <EmptyStateCard
-          icon={<CalendarClock className="w-7 h-7" />}
-          title={isAr ? 'لا توجد تحويلات مجدولة' : 'No scheduled transfers'}
-        />
+        <EmptyStateCard icon={<CalendarClock className="w-7 h-7" />} title="لا توجد تحويلات مجدولة" />
       ) : (
         <div className="gc-card divide-y divide-[#ECEEF2] dark:divide-slate-800">
           {items.map((st) => (
             <div key={st.id} className="p-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-[#111827] dark:text-white">
-                  {formatNum(st.amount, 2)} · {isAr ? `كل ${st.intervalDays} يوم` : `Every ${st.intervalDays}d`}
+                  {formatNum(st.amount, 2)} · كل {st.intervalDays} يوم
                 </p>
                 <p className="text-xs text-[#6B7280]">
-                  {st.note || (isAr ? 'تحويل تلقائي' : 'Auto transfer')} ·{' '}
-                  {new Date(st.nextRunAt).toLocaleDateString()}
+                  {st.note || 'تحويل تلقائي'} · {new Date(st.nextRunAt).toLocaleDateString('ar-SA')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => removeScheduled(st.id)}
+                aria-label="حذف التحويل المجدول"
                 className="p-2 rounded-full bg-red-50 dark:bg-red-500/10 text-red-500"
               >
                 <Trash2 className="w-4 h-4" />
@@ -1175,18 +1117,14 @@ export const ScheduledTransfersView: React.FC = () => {
         </div>
       )}
 
-      <BottomSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={isAr ? 'جدولة تحويل جديد' : 'New Scheduled Transfer'}
-      >
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="جدولة تحويل جديد">
         <form onSubmit={createScheduled} className="space-y-3.5">
           <input
             type="text"
             required
             value={recipientIdentifier}
             onChange={(e) => setRecipientIdentifier(e.target.value)}
-            placeholder={isAr ? 'معرف المستلم أو اسم المستخدم' : 'Recipient username or UID'}
+            placeholder="معرف المستلم أو اسم المستخدم"
             className="gc-input"
           />
           <select value={coinId} onChange={(e) => setCoinId(Number(e.target.value))} className="gc-input">
@@ -1202,7 +1140,7 @@ export const ScheduledTransfersView: React.FC = () => {
             required
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder={isAr ? 'المبلغ' : 'Amount'}
+            placeholder="المبلغ"
             className="gc-input font-mono-num"
           />
           <select
@@ -1210,19 +1148,19 @@ export const ScheduledTransfersView: React.FC = () => {
             onChange={(e) => setIntervalDays(e.target.value)}
             className="gc-input"
           >
-            <option value="1">{isAr ? 'يومياً' : 'Daily'}</option>
-            <option value="7">{isAr ? 'أسبوعياً' : 'Weekly'}</option>
-            <option value="30">{isAr ? 'شهرياً' : 'Monthly'}</option>
+            <option value="1">يومياً</option>
+            <option value="7">أسبوعياً</option>
+            <option value="30">شهرياً</option>
           </select>
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note'}
+            placeholder="ملاحظة (اختياري)"
             className="gc-input"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'حفظ الجدولة' : 'Schedule'}
+            حفظ الجدولة
           </button>
         </form>
       </BottomSheet>
@@ -1231,8 +1169,7 @@ export const ScheduledTransfersView: React.FC = () => {
 };
 
 export const MerchantPayView: React.FC = () => {
-  const { lang, apiFetch, pushToast, openMerchantReceipt } = useApp();
-  const isAr = lang === 'ar';
+  const { apiFetch, pushToast, openMerchantReceipt } = useApp();
 
   const [data, setData] = useState<any>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -1257,13 +1194,13 @@ export const MerchantPayView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ amountGco, description }),
       });
-      pushToast(isAr ? 'تم إنشاء رابط الدفع التجاري' : 'Payment request created', undefined, 'success');
+      pushToast('تم إنشاء رابط الدفع التجاري', undefined, 'success');
       setCreateOpen(false);
       setAmountGco('');
       setDescription('');
       load();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ في إنشاء الفاتورة', err.message, 'error');
     }
   };
 
@@ -1278,8 +1215,8 @@ export const MerchantPayView: React.FC = () => {
   return (
     <div className="space-y-5">
       <SubPageHeader
-        title={isAr ? 'الدفع التجاري' : 'Merchant Pay'}
-        subtitle={isAr ? 'روابط تحصيل وفواتير GCO الفورية' : 'Instant GCO payment requests'}
+        title="الدفع التجاري"
+        subtitle="روابط تحصيل وفواتير GCO الفورية"
         action={
           <button
             type="button"
@@ -1287,40 +1224,38 @@ export const MerchantPayView: React.FC = () => {
             className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? 'طلب' : 'Request'}</span>
+            <span>طلب</span>
           </button>
         }
       />
 
-      {/* 3 Stats */}
       <div className="grid grid-cols-3 gap-3">
         <div className="gc-card p-3.5 text-center">
-          <p className="text-[11px] text-[#6B7280]">{isAr ? 'المدفوعة' : 'Paid'}</p>
+          <p className="text-[11px] text-[#6B7280]">المدفوعة</p>
           <p className="font-mono-num text-lg font-extrabold text-[#10B981] mt-0.5">
             {stats.paidCount}
           </p>
         </div>
         <div className="gc-card p-3.5 text-center">
-          <p className="text-[11px] text-[#6B7280]">{isAr ? 'المفتوحة' : 'Open'}</p>
+          <p className="text-[11px] text-[#6B7280]">المفتوحة</p>
           <p className="font-mono-num text-lg font-extrabold text-[#9A7209] mt-0.5">
             {stats.openCount}
           </p>
         </div>
         <div className="gc-card p-3.5 text-center">
-          <p className="text-[11px] text-[#6B7280]">{isAr ? 'المستلم GCO' : 'Received'}</p>
+          <p className="text-[11px] text-[#6B7280]">المستلم GCO</p>
           <p className="font-mono-num text-lg font-extrabold text-[#111827] dark:text-white mt-0.5">
             {formatNum(stats.totalReceivedGco, 2)}
           </p>
         </div>
       </div>
 
-      {/* Pay an existing code */}
       <div className="gc-card p-4 flex items-center gap-2">
         <input
           type="text"
           value={lookupCode}
           onChange={(e) => setLookupCode(e.target.value.toUpperCase())}
-          placeholder={isAr ? 'أدخل رمز طلب الدفع (PAY-...)' : 'Enter payment code (PAY-...)'}
+          placeholder="أدخل رمز طلب الدفع..."
           className="gc-input font-mono-num flex-1"
         />
         <button
@@ -1329,15 +1264,15 @@ export const MerchantPayView: React.FC = () => {
           onClick={() => openMerchantReceipt(lookupCode.trim())}
           className="min-h-[48px] px-4 gc-btn-gold text-xs shrink-0"
         >
-          {isAr ? 'فتح الفاتورة' : 'Open'}
+          فتح الفاتورة
         </button>
       </div>
 
       {requests.length === 0 ? (
         <EmptyStateCard
           icon={<Store className="w-7 h-7" />}
-          title={isAr ? 'لا توجد طلبات دفع تجارية' : 'No payment requests'}
-          description={isAr ? 'أنشئ طلب دفع وشارك الرابط مع عملائك.' : 'Create a request to receive GCO.'}
+          title="لا توجد طلبات دفع تجارية"
+          description="أنشئ طلب دفع وشارك الرابط مع عملائك."
         />
       ) : (
         <div className="space-y-3">
@@ -1351,7 +1286,7 @@ export const MerchantPayView: React.FC = () => {
                       {r.description}
                     </p>
                     <p className="font-mono-num text-xs text-[#6B7280]">
-                      {r.requestCode} · {r.status}
+                      {r.requestCode} · {translateStatusAr(r.status)}
                     </p>
                   </div>
                   <span className="font-mono-num text-base font-extrabold text-[#9A7209]">
@@ -1364,12 +1299,12 @@ export const MerchantPayView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       navigator.clipboard?.writeText(shareUrl);
-                      pushToast(isAr ? 'تم نسخ رابط الدفع' : 'Link copied', r.requestCode, 'success');
+                      pushToast('تم نسخ رابط الدفع', r.requestCode, 'success');
                     }}
                     className="min-h-[36px] px-3 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-bold flex items-center gap-1"
                   >
                     <Copy className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'نسخ الرابط' : 'Copy Link'}</span>
+                    <span>نسخ الرابط</span>
                   </button>
                   <button
                     type="button"
@@ -1377,7 +1312,7 @@ export const MerchantPayView: React.FC = () => {
                     className="min-h-[36px] px-3 rounded-full bg-[#F5EFE0] text-[#9A7209] text-xs font-bold flex items-center gap-1"
                   >
                     <Link2 className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'معاينة' : 'Preview'}</span>
+                    <span>معاينة</span>
                   </button>
                   {r.status === 'open' && (
                     <button
@@ -1385,7 +1320,7 @@ export const MerchantPayView: React.FC = () => {
                       onClick={() => cancelRequest(r.id)}
                       className="min-h-[36px] px-3 rounded-full bg-red-50 text-red-500 text-xs font-bold"
                     >
-                      {isAr ? 'إلغاء' : 'Cancel'}
+                      إلغاء
                     </button>
                   )}
                 </div>
@@ -1398,7 +1333,7 @@ export const MerchantPayView: React.FC = () => {
       <BottomSheet
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title={isAr ? 'طلب دفع تجاري جديد' : 'New Merchant Request'}
+        title="طلب دفع تجاري جديد"
       >
         <form onSubmit={handleCreate} className="space-y-3.5">
           <input
@@ -1407,7 +1342,7 @@ export const MerchantPayView: React.FC = () => {
             required
             value={amountGco}
             onChange={(e) => setAmountGco(e.target.value)}
-            placeholder={isAr ? 'المبلغ المطلوب (GCO)' : 'Amount (GCO)'}
+            placeholder="المبلغ المطلوب (GCO)"
             className="gc-input font-mono-num"
           />
           <input
@@ -1415,11 +1350,11 @@ export const MerchantPayView: React.FC = () => {
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={isAr ? 'وصف الطلب أو الفاتورة' : 'Invoice description'}
+            placeholder="وصف الطلب أو الفاتورة"
             className="gc-input"
           />
           <button type="submit" className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {isAr ? 'إنشاء رابط الدفع' : 'Create Payment Link'}
+            إنشاء رابط الدفع
           </button>
         </form>
       </BottomSheet>
@@ -1428,8 +1363,7 @@ export const MerchantPayView: React.FC = () => {
 };
 
 export const MerchantReceiptView: React.FC = () => {
-  const { lang, merchantPayCode, apiFetch, pushToast, navigateMore } = useApp();
-  const isAr = lang === 'ar';
+  const { merchantPayCode, apiFetch, pushToast, navigateMore } = useApp();
 
   const [info, setInfo] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1451,10 +1385,10 @@ export const MerchantReceiptView: React.FC = () => {
       const res = await apiFetch(`/api/merchant-pay/${encodeURIComponent(merchantPayCode)}/pay`, {
         method: 'POST',
       });
-      pushToast(isAr ? 'تم الدفع بنجاح' : 'Payment completed', res.request.requestCode, 'success');
+      pushToast('تم الدفع بنجاح', res.request.requestCode, 'success');
       setInfo((prev: any) => ({ ...prev, request: res.request }));
     } catch (err: any) {
-      pushToast(isAr ? 'فشل الدفع' : 'Payment failed', err.message, 'error');
+      pushToast('فشل الدفع', err.message, 'error');
     } finally {
       setPaying(false);
     }
@@ -1463,7 +1397,7 @@ export const MerchantReceiptView: React.FC = () => {
   return (
     <div className="space-y-5 max-w-md mx-auto">
       <SubPageHeader
-        title={isAr ? 'طلب دفع GCO' : 'GCO Payment Request'}
+        title="طلب دفع GCO"
         subtitle={merchantPayCode}
         onBack={() => navigateMore('merchant_pay')}
       />
@@ -1471,18 +1405,14 @@ export const MerchantReceiptView: React.FC = () => {
       {error ? (
         <div className="gc-card p-6 text-center text-sm text-red-500 font-bold">{error}</div>
       ) : !info ? (
-        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">
-          {isAr ? 'جاري تحميل الفاتورة...' : 'Loading invoice...'}
-        </div>
+        <div className="gc-card p-6 text-center text-xs text-[#6B7280]">جاري تحميل الفاتورة...</div>
       ) : (
         <div className="gc-hero-pastel p-6 space-y-5 text-center">
           <div className="w-14 h-14 rounded-2xl bg-[#F5EFE0] text-[#9A7209] flex items-center justify-center mx-auto">
             <Store className="w-7 h-7" />
           </div>
           <div>
-            <p className="text-xs text-[#6B7280]">
-              {isAr ? 'التاجر:' : 'Merchant:'} @{info.merchantUsername}
-            </p>
+            <p className="text-xs text-[#6B7280]">التاجر: @{info.merchantUsername}</p>
             <h2 className="text-lg font-extrabold text-[#111827] dark:text-white mt-1">
               {info.request.description}
             </h2>
@@ -1494,11 +1424,11 @@ export const MerchantReceiptView: React.FC = () => {
           {info.request.status === 'paid' ? (
             <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-[#10B981] text-xs font-extrabold flex items-center justify-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" />
-              <span>{isAr ? 'تم سداد هذا الطلب بالكامل' : 'Invoice Paid'}</span>
+              <span>تم سداد هذا الطلب بالكامل</span>
             </div>
           ) : info.isOwnRequest ? (
             <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-[#9A7209] text-xs font-bold">
-              {isAr ? 'هذا طلبك — لا يمكنك دفعه لنفسك' : 'This is your own request'}
+              هذا طلبك — لا يمكنك دفعه لنفسك
             </div>
           ) : (
             <button
@@ -1507,9 +1437,7 @@ export const MerchantReceiptView: React.FC = () => {
               onClick={payNow}
               className="w-full min-h-[50px] gc-btn-gold text-sm"
             >
-              {paying
-                ? isAr ? 'جاري الدفع...' : 'Paying...'
-                : isAr ? 'تأكيد ودفع GCO' : 'Confirm & Pay GCO'}
+              {paying ? 'جاري الدفع...' : 'تأكيد ودفع GCO'}
             </button>
           )}
         </div>

@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Droplets, Flame, Plus, Rocket, Waves } from 'lucide-react';
+import { CheckCircle2, Droplets, Plus, Rocket, Waves } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import {
   BottomSheet,
   CoinAvatar,
   EmptyStateCard,
   formatNum,
+  translateStatusAr,
+  VerifiedBadge,
 } from './ui/PagePrimitives.tsx';
 
 export const LiquidityView: React.FC = () => {
-  const { lang, user, apiFetch, pushToast, navigateMore, wsTick } = useApp();
-  const isAr = lang === 'ar';
+  const { user, apiFetch, pushToast, navigateMore, wsTick } = useApp();
 
   const [tab, setTab] = useState<'pools' | 'ico' | 'contributions'>('pools');
   const [pools, setPools] = useState<any[]>([]);
@@ -61,7 +62,7 @@ export const LiquidityView: React.FC = () => {
             amountGco,
           }),
         });
-        pushToast(isAr ? 'تمت إضافة السيولة بنجاح' : 'Liquidity added', undefined, 'success');
+        pushToast('تمت إضافة السيولة بنجاح', undefined, 'success');
       } else {
         await apiFetch('/api/liquidity/remove', {
           method: 'POST',
@@ -70,7 +71,7 @@ export const LiquidityView: React.FC = () => {
             lpShares,
           }),
         });
-        pushToast(isAr ? 'تم سحب السيولة بنجاح' : 'Liquidity removed', undefined, 'success');
+        pushToast('تم سحب السيولة بنجاح', undefined, 'success');
       }
       setSelectedPool(null);
       setAmountCoin('');
@@ -78,7 +79,7 @@ export const LiquidityView: React.FC = () => {
       setLpShares('');
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('خطأ في العملية', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -96,12 +97,12 @@ export const LiquidityView: React.FC = () => {
           amountGco: icoAmountGco,
         }),
       });
-      pushToast(isAr ? 'تمت المساهمة في الاكتتاب' : 'Subscribed to ICO', undefined, 'success');
+      pushToast('تمت المساهمة في الاكتتاب بنجاح', undefined, 'success');
       setSelectedIco(null);
       setIcoAmountGco('');
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر الاشتراك', err.message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -113,23 +114,20 @@ export const LiquidityView: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ outcome }),
       });
-      pushToast(isAr ? 'تم إنهاء الحملة' : 'ICO finalized', undefined, 'success');
+      pushToast('تم إنهاء الحملة بنجاح', undefined, 'success');
       loadAll();
     } catch (err: any) {
-      pushToast(isAr ? 'خطأ' : 'Error', err.message, 'error');
+      pushToast('تعذر إنهاء الحملة', err.message, 'error');
     }
   };
 
   return (
     <div className="space-y-5">
-      {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#111827] dark:text-white">
-            {isAr ? 'السيولة' : 'Liquidity'}
-          </h1>
+          <h1 className="text-2xl font-extrabold text-[#111827] dark:text-white">السيولة</h1>
           <p className="text-xs font-mono-num text-[#6B7280] dark:text-slate-400 mt-0.5">
-            {formatNum(totalPoolGco, 2)} GCO {isAr ? 'في البرك' : 'in pools'}
+            {formatNum(totalPoolGco, 2)} GCO في البرك
           </p>
         </div>
 
@@ -139,11 +137,10 @@ export const LiquidityView: React.FC = () => {
           className="gc-btn-gold px-4 py-2 text-xs flex items-center gap-1.5"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>{isAr ? 'إنشاء عملة' : 'Create Coin'}</span>
+          <span>إنشاء عملة</span>
         </button>
       </div>
 
-      {/* Segmented Control: البرك | الاكتتاب | مساهمتي */}
       <div className="gc-pill-track grid grid-cols-3 gap-1">
         <button
           type="button"
@@ -154,7 +151,7 @@ export const LiquidityView: React.FC = () => {
               : 'text-[#6B7280] dark:text-slate-300 font-semibold'
           }`}
         >
-          {isAr ? 'البرك' : 'Pools'}
+          البرك
         </button>
         <button
           type="button"
@@ -165,7 +162,7 @@ export const LiquidityView: React.FC = () => {
               : 'text-[#6B7280] dark:text-slate-300 font-semibold'
           }`}
         >
-          {isAr ? 'الاكتتاب' : 'ICO'}
+          الاكتتاب
         </button>
         <button
           type="button"
@@ -176,42 +173,42 @@ export const LiquidityView: React.FC = () => {
               : 'text-[#6B7280] dark:text-slate-300 font-semibold'
           }`}
         >
-          {isAr ? 'مساهمتي' : 'My Contributions'}
+          مساهمتي
         </button>
       </div>
 
-      {/* Pools Tab */}
       {tab === 'pools' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {loading ? (
             <div className="gc-card p-6 text-center text-xs text-[#6B7280] md:col-span-2">
-              {isAr ? 'جاري تحميل البرك...' : 'Loading pools...'}
+              جاري تحميل البرك...
             </div>
           ) : pools.length === 0 ? (
             <div className="md:col-span-2">
               <EmptyStateCard
                 icon={<Waves className="w-7 h-7" />}
-                title={isAr ? 'لا توجد برك سيولة بعد' : 'No liquidity pools yet'}
-                description={
-                  isAr
-                    ? 'أنشئ عملة جديدة مع سيولة مبدئية لتظهر بركتها هنا.'
-                    : 'Create a coin with initial liquidity to launch a pool.'
-                }
+                title="لا توجد برك سيولة بعد"
+                description="أنشئ عملة جديدة مع سيولة مبدئية لتظهر بركتها هنا."
               />
             </div>
           ) : (
             pools.map((row: any) => {
-              const { pool, coinSymbol, coinName, priceGco } = row;
+              const { pool, coinSymbol, coinName, priceGco, coinIsVerified, coinIsNative } = row;
               const userPos = positions.find((p) => p.poolId === pool.id);
               return (
                 <div key={pool.id} className="gc-card p-5 space-y-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <CoinAvatar symbol={coinSymbol} />
+                      <CoinAvatar symbol={coinSymbol} isNative={coinIsNative} />
                       <div>
-                        <p className="font-extrabold text-sm text-[#111827] dark:text-white">
-                          {coinSymbol} / GCO
-                        </p>
+                        <div className="flex items-center gap-1">
+                          <p className="font-extrabold text-sm text-[#111827] dark:text-white">
+                            {coinSymbol} / GCO
+                          </p>
+                          {(coinIsVerified || coinIsNative) && (
+                            <VerifiedBadge className="w-3.5 h-3.5" />
+                          )}
+                        </div>
                         <p className="text-xs text-[#6B7280] dark:text-slate-400">{coinName}</p>
                       </div>
                     </div>
@@ -222,17 +219,13 @@ export const LiquidityView: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#F8F9FB] dark:bg-slate-900 rounded-2xl p-3.5">
                     <div>
-                      <p className="text-[#6B7280] dark:text-slate-400">
-                        {isAr ? 'احتياطي GCO' : 'GCO Reserve'}
-                      </p>
+                      <p className="text-[#6B7280] dark:text-slate-400">احتياطي GCO</p>
                       <p className="font-mono-num font-bold text-[#111827] dark:text-white mt-0.5">
                         {formatNum(pool.reserveGco, 2)} GCO
                       </p>
                     </div>
                     <div>
-                      <p className="text-[#6B7280] dark:text-slate-400">
-                        {isAr ? `احتياطي ${coinSymbol}` : `${coinSymbol} Reserve`}
-                      </p>
+                      <p className="text-[#6B7280] dark:text-slate-400">احتياطي {coinSymbol}</p>
                       <p className="font-mono-num font-bold text-[#111827] dark:text-white mt-0.5">
                         {formatNum(pool.reserveCoin, 2)} {coinSymbol}
                       </p>
@@ -241,7 +234,7 @@ export const LiquidityView: React.FC = () => {
 
                   {userPos && Number(userPos.lpShares) > 0 && (
                     <p className="text-xs font-mono-num text-[#10B981] font-semibold">
-                      {isAr ? 'حصتك في البركة:' : 'Your LP Shares:'} {formatNum(userPos.lpShares, 4)}
+                      حصتك في البركة: {formatNum(userPos.lpShares, 4)}
                     </p>
                   )}
 
@@ -255,7 +248,7 @@ export const LiquidityView: React.FC = () => {
                       className="flex-1 min-h-[42px] gc-btn-gold text-xs flex items-center justify-center gap-1.5"
                     >
                       <Droplets className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'إضافة' : 'Add'}</span>
+                      <span>إضافة</span>
                     </button>
                     {userPos && Number(userPos.lpShares) > 0 && (
                       <button
@@ -266,7 +259,7 @@ export const LiquidityView: React.FC = () => {
                         }}
                         className="min-h-[42px] px-4 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-bold text-[#111827] dark:text-white"
                       >
-                        {isAr ? 'سحب' : 'Remove'}
+                        سحب
                       </button>
                     )}
                     <button
@@ -274,7 +267,7 @@ export const LiquidityView: React.FC = () => {
                       onClick={() => navigateMore('coin_detail', coinSymbol)}
                       className="min-h-[42px] px-4 rounded-full bg-[#F5EFE0] dark:bg-amber-500/15 text-xs font-bold text-[#9A7209] dark:text-amber-400"
                     >
-                      {isAr ? 'تداول' : 'Trade'}
+                      تداول
                     </button>
                   </div>
                 </div>
@@ -284,26 +277,21 @@ export const LiquidityView: React.FC = () => {
         </div>
       )}
 
-      {/* ICO Tab */}
       {tab === 'ico' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {campaigns.length === 0 ? (
             <div className="md:col-span-2">
               <EmptyStateCard
                 icon={<Rocket className="w-7 h-7" />}
-                title={isAr ? 'لا توجد حملات اكتتاب حالياً' : 'No ICO campaigns'}
-                description={
-                  isAr
-                    ? 'يمكن لمنشئي العملات إطلاق حملة اكتتاب عند إصدار عملتهم.'
-                    : 'Coin creators can launch ICO campaigns when issuing a coin.'
-                }
+                title="لا توجد حملات اكتتاب حالياً"
+                description="يمكن لمنشئي العملات إطلاق حملة اكتتاب عند إصدار عملتهم."
               />
             </div>
           ) : (
             campaigns.map((item: any) => {
-              const { campaign, coinSymbol, coinName } = item;
+              const { campaign, coinSymbol, coinName, coinIsVerified, coinIsNative } = item;
               const raised = Number(campaign.raisedGco || 0);
-              const target = Math.max(1, Number(campaign.targetGco || 1));
+              const target = Math.max(1, Number(campaign.hardCapGco ?? campaign.targetGco ?? 1));
               const pct = Math.min(100, Math.round((raised / target) * 100));
               const canManage =
                 user?.id === campaign.creatorUserId ||
@@ -313,14 +301,21 @@ export const LiquidityView: React.FC = () => {
                 <div key={campaign.id} className="gc-card p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <CoinAvatar symbol={coinSymbol} />
+                      <CoinAvatar symbol={coinSymbol} isNative={coinIsNative} />
                       <div>
-                        <p className="font-extrabold text-sm text-[#111827] dark:text-white">
-                          {coinName} ({coinSymbol})
-                        </p>
+                        <div className="flex items-center gap-1">
+                          <p className="font-extrabold text-sm text-[#111827] dark:text-white">
+                            {coinName} ({coinSymbol})
+                          </p>
+                          {(coinIsVerified || coinIsNative) && (
+                            <VerifiedBadge className="w-3.5 h-3.5" />
+                          )}
+                        </div>
                         <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                          {isAr ? 'سعر الاكتتاب:' : 'Price:'}{' '}
-                          <span className="font-mono-num font-bold">{formatNum(campaign.tokenPriceGco, 4)} GCO</span>
+                          سعر الاكتتاب:{' '}
+                          <span className="font-mono-num font-bold">
+                            {formatNum(campaign.priceGco ?? campaign.tokenPriceGco, 4)} GCO
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -333,11 +328,7 @@ export const LiquidityView: React.FC = () => {
                           : 'text-red-500'
                       }`}
                     >
-                      {campaign.status === 'active'
-                        ? isAr ? 'نشط' : 'Active'
-                        : campaign.status === 'succeeded'
-                        ? isAr ? 'ناجح' : 'Succeeded'
-                        : isAr ? 'منتهي' : 'Ended'}
+                      {translateStatusAr(campaign.status)}
                     </span>
                   </div>
 
@@ -363,7 +354,7 @@ export const LiquidityView: React.FC = () => {
                         onClick={() => setSelectedIco(item)}
                         className="flex-1 min-h-[42px] gc-btn-gold text-xs"
                       >
-                        {isAr ? 'مساهمة الآن' : 'Subscribe'}
+                        مساهمة الآن
                       </button>
                       {canManage && (
                         <button
@@ -371,7 +362,7 @@ export const LiquidityView: React.FC = () => {
                           onClick={() => handleFinalizeIco(campaign.id, 'succeed')}
                           className="min-h-[42px] px-3 rounded-full bg-[#F5EFE0] dark:bg-amber-500/15 text-[#9A7209] text-xs font-bold"
                         >
-                          {isAr ? 'إنهاء الحملة' : 'Finalize'}
+                          إنهاء الحملة
                         </button>
                       )}
                     </div>
@@ -383,19 +374,14 @@ export const LiquidityView: React.FC = () => {
         </div>
       )}
 
-      {/* My Contributions Tab (Matches Screenshot) */}
       {tab === 'contributions' && (
         <div className="space-y-4">
           {positions.filter((p) => Number(p.lpShares) > 0).length === 0 &&
           myContributions.length === 0 ? (
             <EmptyStateCard
               icon={<Waves className="w-7 h-7" />}
-              title={isAr ? 'لا مساهمات' : 'No contributions'}
-              description={
-                isAr
-                  ? 'ساهم في حملة اكتتاب أو أضف سيولة لتظهر هنا.'
-                  : 'Subscribe to an ICO campaign or provide pool liquidity to see your positions here.'
-              }
+              title="لا مساهمات"
+              description="ساهم في حملة اكتتاب أو أضف سيولة لتظهر هنا."
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -407,12 +393,12 @@ export const LiquidityView: React.FC = () => {
                     <div key={pos.id} className="gc-card p-5 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-extrabold text-sm text-[#111827] dark:text-white">
-                          {poolRow ? `${poolRow.coinSymbol} / GCO` : `Pool #${pos.poolId}`}
+                          {poolRow ? `${poolRow.coinSymbol} / GCO` : `بركة #${pos.poolId}`}
                         </span>
-                        <span className="text-xs font-bold text-[#10B981]">LP</span>
+                        <span className="text-xs font-bold text-[#10B981]">حصة سيولة</span>
                       </div>
                       <p className="text-xs text-[#6B7280] dark:text-slate-400">
-                        {isAr ? 'حصتك:' : 'Shares:'}{' '}
+                        حصتك:{' '}
                         <span className="font-mono-num font-bold text-[#111827] dark:text-white">
                           {formatNum(pos.lpShares, 4)}
                         </span>
@@ -426,7 +412,7 @@ export const LiquidityView: React.FC = () => {
                           }}
                           className="min-h-[38px] px-4 rounded-full bg-[#F1F3F5] dark:bg-slate-800 text-xs font-bold text-[#111827] dark:text-white mt-2"
                         >
-                          {isAr ? 'سحب السيولة' : 'Withdraw LP'}
+                          سحب السيولة
                         </button>
                       )}
                     </div>
@@ -437,14 +423,16 @@ export const LiquidityView: React.FC = () => {
                 <div key={c.id} className="gc-card p-5 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-sm text-[#111827] dark:text-white">
-                      {isAr ? `اكتتاب #${c.campaignId}` : `ICO #${c.campaignId}`}
+                      اكتتاب #{c.campaignId}
                     </span>
                     <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
                   </div>
                   <p className="text-xs font-mono-num text-[#6B7280] dark:text-slate-400">
-                    {formatNum(c.amountGco, 2)} GCO → {formatNum(c.tokensAllocated, 4)}
+                    {formatNum(c.amountGco, 2)} GCO → {formatNum(c.allocatedCoin ?? c.tokensAllocated, 4)}
                   </p>
-                  <p className="text-[11px] font-semibold text-[#9A7209]">{c.status}</p>
+                  <p className="text-[11px] font-semibold text-[#9A7209]">
+                    {translateStatusAr(c.status)}
+                  </p>
                 </div>
               ))}
             </div>
@@ -452,19 +440,14 @@ export const LiquidityView: React.FC = () => {
         </div>
       )}
 
-      {/* Pool Add / Remove Sheet */}
       <BottomSheet
         open={Boolean(selectedPool)}
         onClose={() => setSelectedPool(null)}
         title={
           selectedPool
             ? lpMode === 'add'
-              ? isAr
-                ? `إضافة سيولة (${selectedPool.coinSymbol})`
-                : `Add Liquidity (${selectedPool.coinSymbol})`
-              : isAr
-              ? `سحب سيولة (${selectedPool.coinSymbol})`
-              : `Remove Liquidity (${selectedPool.coinSymbol})`
+              ? `إضافة سيولة (${selectedPool.coinSymbol})`
+              : `سحب سيولة (${selectedPool.coinSymbol})`
             : ''
         }
       >
@@ -473,7 +456,7 @@ export const LiquidityView: React.FC = () => {
             <>
               <div>
                 <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                  {isAr ? `كمية ${selectedPool?.coinSymbol}` : `${selectedPool?.coinSymbol} Amount`}
+                  كمية {selectedPool?.coinSymbol}
                 </label>
                 <input
                   type="number"
@@ -486,9 +469,7 @@ export const LiquidityView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                  {isAr ? 'كمية GCO' : 'GCO Amount'}
-                </label>
+                <label className="block text-xs font-bold text-[#6B7280] mb-1.5">كمية GCO</label>
                 <input
                   type="number"
                   step="any"
@@ -503,7 +484,7 @@ export const LiquidityView: React.FC = () => {
           ) : (
             <div>
               <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-                {isAr ? 'عدد حصص السيولة (LP Shares)' : 'LP Shares to Withdraw'}
+                عدد حصص السيولة المطلوب سحبها
               </label>
               <input
                 type="number"
@@ -518,31 +499,32 @@ export const LiquidityView: React.FC = () => {
           )}
           <button type="submit" disabled={submitting} className="w-full min-h-[48px] gc-btn-gold text-sm">
             {submitting
-              ? isAr ? 'جاري التنفيذ...' : 'Processing...'
+              ? 'جاري التنفيذ...'
               : lpMode === 'add'
-              ? isAr ? 'تأكيد الإضافة' : 'Confirm Add'
-              : isAr ? 'تأكيد السحب' : 'Confirm Withdraw'}
+              ? 'تأكيد الإضافة'
+              : 'تأكيد السحب'}
           </button>
         </form>
       </BottomSheet>
 
-      {/* ICO Subscribe Sheet */}
       <BottomSheet
         open={Boolean(selectedIco)}
         onClose={() => setSelectedIco(null)}
-        title={isAr ? `المساهمة في ${selectedIco?.coinSymbol}` : `Subscribe to ${selectedIco?.coinSymbol}`}
+        title={`المساهمة في ${selectedIco?.coinSymbol || ''}`}
       >
         <form onSubmit={handleIcoSubscribe} className="space-y-4">
           <div className="p-3.5 rounded-2xl bg-[#F8F9FB] dark:bg-slate-900 text-xs flex justify-between">
-            <span className="text-[#6B7280]">{isAr ? 'سعر العملة:' : 'Token Price:'}</span>
+            <span className="text-[#6B7280]">سعر العملة:</span>
             <span className="font-mono-num font-bold text-[#111827] dark:text-white">
-              {formatNum(selectedIco?.campaign?.tokenPriceGco, 4)} GCO
+              {formatNum(
+                selectedIco?.campaign?.priceGco ?? selectedIco?.campaign?.tokenPriceGco,
+                4
+              )}{' '}
+              GCO
             </span>
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">
-              {isAr ? 'المبلغ بـ GCO' : 'Amount in GCO'}
-            </label>
+            <label className="block text-xs font-bold text-[#6B7280] mb-1.5">المبلغ بـ GCO</label>
             <input
               type="number"
               step="any"
@@ -554,7 +536,7 @@ export const LiquidityView: React.FC = () => {
             />
           </div>
           <button type="submit" disabled={submitting} className="w-full min-h-[48px] gc-btn-gold text-sm">
-            {submitting ? (isAr ? 'جاري التنفيذ...' : 'Submitting...') : isAr ? 'تأكيد المساهمة' : 'Confirm Subscription'}
+            {submitting ? 'جاري التنفيذ...' : 'تأكيد المساهمة'}
           </button>
         </form>
       </BottomSheet>
