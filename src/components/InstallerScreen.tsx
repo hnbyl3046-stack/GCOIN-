@@ -32,7 +32,49 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
   const [adminDisplayName, setAdminDisplayName] = useState('مسؤول المنصة');
 
   const [submitting, setSubmitting] = useState(false);
+  const [testingDb, setTestingDb] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState('');
+
+  const buildDbPayload = () => {
+    if (dbMode === 'url') {
+      return { databaseUrl, useSsl };
+    }
+    return {
+      host,
+      port: Number(port || 3306),
+      database,
+      user,
+      password,
+      useSsl,
+    };
+  };
+
+  const handleTestDb = async () => {
+    setError('');
+    setTestResult(null);
+    setTestingDb(true);
+    try {
+      const res = await fetch('/api/installer/test-db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildDbPayload()),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTestResult({ ok: false, text: data?.error || 'فشل الاتصال بقاعدة البيانات' });
+        return;
+      }
+      setTestResult({
+        ok: true,
+        text: `تم الاتصال بنجاح (${data?.version || 'MySQL'})`,
+      });
+    } catch (err: any) {
+      setTestResult({ ok: false, text: err?.message || 'تعذر اختبار الاتصال' });
+    } finally {
+      setTestingDb(false);
+    }
+  };
 
   const handleInstall = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,17 +88,7 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
         adminDisplayName,
       };
       if (!status.dbConnected) {
-        if (dbMode === 'url') {
-          payload.databaseUrl = databaseUrl;
-          payload.useSsl = useSsl;
-        } else {
-          payload.host = host;
-          payload.port = Number(port || 3306);
-          payload.database = database;
-          payload.user = user;
-          payload.password = password;
-          payload.useSsl = useSsl;
-        }
+        Object.assign(payload, buildDbPayload());
       }
 
       const res = await fetch('/api/installer/setup', {
@@ -253,6 +285,27 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
                 />
                 <span>تفعيل الاتصال المشفر SSL (للقواعد السحابية فقط — اتركه مغلقاً في هوستنجر المحلي)</span>
               </label>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleTestDb}
+                  disabled={testingDb || submitting}
+                  className="gc-btn-gold-soft px-4 py-2 text-xs font-bold flex items-center gap-2"
+                >
+                  {testingDb && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{testingDb ? 'جاري فحص الاتصال...' : 'فحص الاتصال بقاعدة البيانات'}</span>
+                </button>
+                {testResult && (
+                  <span
+                    className={`text-xs font-bold ${
+                      testResult.ok ? 'text-[#10B981]' : 'text-red-600 dark:text-red-400'
+                    }`}
+                  >
+                    {testResult.text}
+                  </span>
+                )}
+              </div>
             </div>
           )}
 

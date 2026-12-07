@@ -85,9 +85,12 @@ const ShellContent: React.FC = () => {
   } = useApp();
 
   const [installStatus, setInstallStatus] = React.useState<InstallStatus | null>(null);
+  const [isInstallPath, setIsInstallPath] = React.useState(() =>
+    typeof window !== 'undefined' && /^\/install\/?$/i.test(window.location.pathname)
+  );
 
   React.useEffect(() => {
-    if (token && user) return;
+    if (token && user && !isInstallPath) return;
     let cancelled = false;
     fetch('/api/installer/status')
       .then((r) => (r.ok ? r.json() : null))
@@ -98,26 +101,77 @@ const ShellContent: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [token, user]);
+  }, [token, user, isInstallPath]);
+
+  const leaveInstallRoute = () => {
+    if (typeof window !== 'undefined' && /^\/install\/?$/i.test(window.location.pathname)) {
+      window.history.replaceState(null, '', '/');
+    }
+    setIsInstallPath(false);
+  };
+
+  if (isInstallPath && installStatus === null) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#0B0F17] flex items-center justify-center p-4">
+        <div className="gc-card p-6 text-center text-sm font-bold text-[#6B7280]">
+          جاري فحص حالة التثبيت...
+        </div>
+      </div>
+    );
+  }
+
+  if (installStatus?.needsInstall) {
+    return (
+      <>
+        <OfflineIndicator />
+        <InstallerScreen
+          status={installStatus}
+          onCompleted={(auth) => {
+            setInstallStatus({
+              ...installStatus,
+              needsInstall: false,
+              hasAdmin: true,
+              dbConnected: true,
+              schemaReady: true,
+            });
+            leaveInstallRoute();
+            if (auth?.token && auth?.user) {
+              setTokenAndUser(auth.token, auth.user);
+            }
+          }}
+        />
+      </>
+    );
+  }
+
+  if (isInstallPath && installStatus && !installStatus.needsInstall) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#0B0F17] flex items-center justify-center p-4">
+        <div className="w-full max-w-md gc-card p-6 sm:p-8 text-center space-y-4">
+          <img
+            src={NATIVE_GCO_LOGO}
+            alt="محفظة جي كوين"
+            className="w-16 h-16 rounded-full mx-auto object-cover border-2 border-[#F5C518]"
+          />
+          <h1 className="text-xl font-extrabold text-[#111827] dark:text-white">
+            تم تثبيت المنصة وتأمينها بالفعل
+          </h1>
+          <p className="text-xs text-[#6B7280] dark:text-slate-400">
+            تم تعطيل معالج التثبيت تلقائياً لحماية قاعدة البيانات وحساب المدير الأعلى.
+          </p>
+          <button
+            type="button"
+            onClick={leaveInstallRoute}
+            className="w-full min-h-[46px] gc-btn-gold text-sm"
+          >
+            الانتقال إلى المحفظة
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!token || !user) {
-    if (installStatus?.needsInstall) {
-      return (
-        <>
-          <OfflineIndicator />
-          <InstallerScreen
-            status={installStatus}
-            onCompleted={(auth) => {
-              setInstallStatus({ ...installStatus, needsInstall: false, hasAdmin: true, dbConnected: true, schemaReady: true });
-              if (auth?.token && auth?.user) {
-                setTokenAndUser(auth.token, auth.user);
-              }
-            }}
-          />
-        </>
-      );
-    }
-
     return (
       <>
         <OfflineIndicator />

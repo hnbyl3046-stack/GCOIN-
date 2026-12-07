@@ -100,12 +100,129 @@ function upsertEnvFile(updates: Record<string, string>) {
   fs.writeFileSync(envPath, nextLines.join('\n') + '\n', 'utf8');
 }
 
+function buildMysqlConnectionOptions(body: Record<string, unknown>): {
+  error?: string;
+  connOpts?: mysql.ConnectionOptions;
+  cleanUrl: string;
+  cleanHost: string;
+  cleanPort: number;
+  cleanDb: string;
+  cleanUser: string;
+  cleanPass: string;
+  sslBool: boolean;
+} {
+  const cleanUrl = String(body.databaseUrl || '').trim().replace(/^["']|["']$/g, '').trim();
+  const cleanHost = String(body.host || '').trim().replace(/^["']|["']$/g, '');
+  const cleanDb = String(body.database || '').trim().replace(/^["']|["']$/g, '');
+  const cleanUser = String(body.user || '').trim().replace(/^["']|["']$/g, '');
+  const cleanPass = String(body.password || '');
+  const cleanPort = Number(body.port || 3306) || 3306;
+  const sslBool = Boolean(body.useSsl);
+
+  if (!cleanUrl && (!cleanHost || !cleanDb || !cleanUser)) {
+    return {
+      error: 'يرجى إدخال رابط MySQL أو بيانات الخادم واسم القاعدة والمستخدم.',
+      cleanUrl,
+      cleanHost,
+      cleanPort,
+      cleanDb,
+      cleanUser,
+      cleanPass,
+      sslBool,
+    };
+  }
+
+  let connOpts: mysql.ConnectionOptions;
+  if (cleanUrl) {
+    let parsed: URL;
+    try {
+      parsed = new URL(cleanUrl);
+    } catch {
+      return {
+        error: 'صيغة رابط MySQL غير صحيحة.',
+        cleanUrl,
+        cleanHost,
+        cleanPort,
+        cleanDb,
+        cleanUser,
+        cleanPass,
+        sslBool,
+      };
+    }
+    connOpts = {
+      host: parsed.hostname || 'localhost',
+      port: Number(parsed.port || 3306) || 3306,
+      user: decodeURIComponent(parsed.username || ''),
+      password: decodeURIComponent(parsed.password || ''),
+      database: parsed.pathname.replace(/^\//, ''),
+      connectTimeout: 10000,
+      ...(sslBool ? { ssl: { rejectUnauthorized: false } } : {}),
+    };
+  } else {
+    connOpts = {
+      ...(cleanHost.startsWith('/')
+        ? { socketPath: cleanHost }
+        : { host: cleanHost, port: cleanPort }),
+      database: cleanDb,
+      user: cleanUser,
+      password: cleanPass,
+      connectTimeout: 10000,
+      ...(sslBool ? { ssl: { rejectUnauthorized: false } } : {}),
+    };
+  }
+
+  return {
+    connOpts,
+    cleanUrl,
+    cleanHost,
+    cleanPort,
+    cleanDb,
+    cleanUser,
+    cleanPass,
+    sslBool,
+  };
+}
+
 installerRouter.get('/status', async (_req, res) => {
   try {
     const state = await inspectInstallState();
     res.json(state);
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'تعذر فحص حالة التنصيب' });
+  }
+});
+
+installerRouter.post('/test-db', async (req, res) => {
+  try {
+    const current = await inspectInstallState();
+    if (!current.needsInstall) {
+      return res.status(403).json({
+        error: 'التنصيب مكتمل بالفعل وتم تأمين المثبّت.',
+      });
+    }
+
+    const parsed = buildMysqlConnectionOptions(req.body ?? {});
+    if (parsed.error || !parsed.connOpts) {
+      return res.status(400).json({ error: parsed.error || 'بيانات الاتصال غير صالحة.' });
+    }
+
+    const testConn = await mysql.createConnection(parsed.connOpts);
+    try {
+      const [rows] = (await testConn.query('SELECT VERSION() AS version')) as unknown as [
+        Array<{ version?: string }>,
+        unknown,
+      ];
+      res.json({
+        ok: true,
+        version: rows[0]?.version || 'MySQL',
+      });
+    } finally {
+      await testConn.end();
+    }
+  } catch (err: any) {
+    res.status(400).json({
+      error: `فشل الاتصال بقاعدة بيانات MySQL: ${err?.message || 'تحقق من البيانات'}`,
+    });
   }
 });
 
@@ -134,48 +251,12 @@ installerRouter.post('/setup', async (req, res) => {
 
     // 1. Configure MySQL database connection if not already connected
     if (!current.dbConnected) {
-      const cleanUrl = String(databaseUrl || '').trim().replace(/^["']|["']$/g, '').trim();
-      const cleanHost = String(host || '').trim().replace(/^["']|["']$/g, '');
-      const cleanDb = String(database || '').trim().replace(/^["']|["']$/g, '');
-      const cleanUser = String(user || '').trim().replace(/^["']|["']$/g, '');
-      const cleanPass = String(password || '');
-      const cleanPort = Number(port || 3306) || 3306;
-      const sslBool = Boolean(useSsl);
-
-      if (!cleanUrl && (!cleanHost || !cleanDb || !cleanUser)) {
-        return res.status(400).json({
-          error: 'يرجى إدخال رابط MySQL أو بيانات الخادم واسم القاعدة والمستخدم.',
-        });
+      const parsed = buildMysqlConnectionOptions(req.body ?? {});
+      if (parsed.error || !parsed.connOpts) {
+        return res.status(400).json({ error: parsed.error || 'بيانات الاتصال غير صالحة.' });
       }
-
-      let connOpts: mysql.ConnectionOptions;
-      if (cleanUrl) {
-        let parsed: URL;
-        try {
-          parsed = new URL(cleanUrl);
-        } catch {
-          return res.status(400).json({ error: 'صيغة رابط MySQL غير صحيحة.' });
-        }
-        connOpts = {
-          host: parsed.hostname || 'localhost',
-          port: Number(parsed.port || 3306) || 3306,
-          user: decodeURIComponent(parsed.username || ''),
-          password: decodeURIComponent(parsed.password || ''),
-          database: parsed.pathname.replace(/^\//, ''),
-          connectTimeout: 10000,
-          ...(sslBool ? { ssl: { rejectUnauthorized: false } } : {}),
-        };
-      } else {
-        connOpts = {
-          host: cleanHost,
-          port: cleanPort,
-          database: cleanDb,
-          user: cleanUser,
-          password: cleanPass,
-          connectTimeout: 10000,
-          ...(sslBool ? { ssl: { rejectUnauthorized: false } } : {}),
-        };
-      }
+      const { cleanUrl, cleanHost, cleanPort, cleanDb, cleanUser, cleanPass, sslBool, connOpts } =
+        parsed;
 
       try {
         const testConn = await mysql.createConnection(connOpts);
@@ -211,6 +292,12 @@ installerRouter.post('/setup', async (req, res) => {
         envUpdates.DB_USER = cleanUser;
         envUpdates.DB_PASSWORD = cleanPass;
         envUpdates.DB_SSL = sslBool ? 'true' : 'false';
+      }
+
+      if (!process.env.SESSION_SECRET) {
+        const generatedSecret = crypto.randomBytes(32).toString('hex');
+        process.env.SESSION_SECRET = generatedSecret;
+        envUpdates.SESSION_SECRET = generatedSecret;
       }
 
       try {
