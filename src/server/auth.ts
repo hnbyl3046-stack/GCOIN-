@@ -67,7 +67,7 @@ export async function createSessionForUser(
   const tokenHash = hashToken(rawToken);
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-  const [session] = await db
+  const [{ id: sessionId }] = await db
     .insert(userSessions)
     .values({
       sessionTokenHash: tokenHash,
@@ -77,7 +77,9 @@ export async function createSessionForUser(
       userAgent: userAgent || 'unknown',
       expiresAt,
     })
-    .returning();
+    .$returningId();
+
+  const [session] = await db.select().from(userSessions).where(eq(userSessions.id, sessionId));
 
   return { token: rawToken, session };
 }
@@ -168,7 +170,7 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
         .limit(1);
       const role = existingAdmins.length === 0 ? 'super_admin' : 'user';
 
-      const [created] = await db
+      await db
         .insert(users)
         .values({
           uid: decoded.uid,
@@ -180,11 +182,11 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
           isVerified: true,
           referralCode: generateReferralCode(username),
         })
-        .onConflictDoUpdate({
-          target: users.uid,
+        .onDuplicateKeyUpdate({
           set: { email: decoded.email ?? null },
-        })
-        .returning();
+        });
+
+      const [created] = await db.select().from(users).where(eq(users.uid, decoded.uid)).limit(1);
       await ensureUserDefaultWallets(created.id);
       userRows = [created];
     }

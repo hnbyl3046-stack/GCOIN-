@@ -307,7 +307,7 @@ marketRouter.post('/p2p/ads', async (req: AuthedRequest, res) => {
   try {
     const { coinId, side, adType, priceUsd, minAmount, maxAmount, availableAmount, paymentMethods, terms } =
       req.body ?? {};
-    const [created] = await db
+    const [{ id: adId }] = await db
       .insert(p2pAds)
       .values({
         userId: req.authUser!.id,
@@ -325,7 +325,8 @@ marketRouter.post('/p2p/ads', async (req: AuthedRequest, res) => {
         ),
         terms: String(terms || ''),
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(p2pAds).where(eq(p2pAds.id, adId));
     res.status(201).json({ ad: created });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'تعذر نشر الإعلان' });
@@ -366,15 +367,15 @@ marketRouter.post('/p2p/trades/:id/mark-paid', async (req: AuthedRequest, res) =
   if (!trade || trade.buyerId !== req.authUser!.id) {
     return res.status(403).json({ error: 'فقط المشتري يمكنه تأكيد الدفع' });
   }
-  const [updated] = await db
+  await db
     .update(p2pTrades)
     .set({
       status: 'paid',
       proofNote: String(req.body?.proofNote || 'تم إرسال الدفع'),
       updatedAt: new Date(),
     })
-    .where(eq(p2pTrades.id, tradeId))
-    .returning();
+    .where(eq(p2pTrades.id, tradeId));
+  const [updated] = await db.select().from(p2pTrades).where(eq(p2pTrades.id, tradeId));
 
   await db.insert(p2pMessages).values({
     p2pTradeId: tradeId,
@@ -417,25 +418,26 @@ marketRouter.post('/p2p/trades/:id/dispute', async (req: AuthedRequest, res) => 
   if (!trade || (trade.buyerId !== req.authUser!.id && trade.sellerId !== req.authUser!.id)) {
     return res.status(403).json({ error: 'غير مصرح' });
   }
-  const [updated] = await db
+  await db
     .update(p2pTrades)
     .set({
       status: 'disputed',
       disputeReason: String(req.body?.reason || 'نزاع على الدفع أو التحرير'),
       updatedAt: new Date(),
     })
-    .where(eq(p2pTrades.id, tradeId))
-    .returning();
+    .where(eq(p2pTrades.id, tradeId));
+  const [updated] = await db.select().from(p2pTrades).where(eq(p2pTrades.id, tradeId));
   res.json({ trade: updated });
 });
 
 marketRouter.post('/p2p/trades/:id/rate', async (req: AuthedRequest, res) => {
+  const tradeId = Number(req.params.id);
   const rating = Math.min(5, Math.max(1, Number(req.body?.rating || 5)));
-  const [updated] = await db
+  await db
     .update(p2pTrades)
     .set({ rating })
-    .where(and(eq(p2pTrades.id, Number(req.params.id)), eq(p2pTrades.buyerId, req.authUser!.id)))
-    .returning();
+    .where(and(eq(p2pTrades.id, tradeId), eq(p2pTrades.buyerId, req.authUser!.id)));
+  const [updated] = await db.select().from(p2pTrades).where(eq(p2pTrades.id, tradeId));
   res.json({ trade: updated });
 });
 
@@ -464,14 +466,15 @@ marketRouter.post('/p2p/trades/:id/messages', async (req: AuthedRequest, res) =>
   if (!trade || (trade.buyerId !== req.authUser!.id && trade.sellerId !== req.authUser!.id)) {
     return res.status(403).json({ error: 'غير مصرح' });
   }
-  const [created] = await db
+  const [{ id: msgId }] = await db
     .insert(p2pMessages)
     .values({
       p2pTradeId: tradeId,
       senderId: req.authUser!.id,
       message: String(req.body?.message || '').trim(),
     })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(p2pMessages).where(eq(p2pMessages.id, msgId));
   const peerId = trade.buyerId === req.authUser!.id ? trade.sellerId : trade.buyerId;
   emitToUser(peerId, 'p2p:message', created);
   res.status(201).json({ message: created });

@@ -35,7 +35,7 @@ export async function ensureSystemInitialized() {
 
   initPromise = (async () => {
     try {
-      // Step 0: Auto-create all tables & indexes if deploying on a blank PostgreSQL DB
+      // Step 0: Auto-create all MySQL tables & indexes if deploying on a blank MySQL DB
       await ensureDatabaseSchema();
 
       await db.transaction(async (tx) => {
@@ -59,7 +59,7 @@ export async function ensureSystemInitialized() {
             .update(`${internalCoinId}:GCO:NATIVE_1_USD`)
             .digest('hex');
 
-          const [created] = await tx
+          await tx
             .insert(coins)
             .values({
               internalCoinId,
@@ -79,17 +79,12 @@ export async function ensureSystemInitialized() {
               tradingSuspended: false,
               fingerprintHash,
             })
-            .onConflictDoNothing()
-            .returning();
+            .onDuplicateKeyUpdate({ set: { id: sql`${coins.id}` } });
 
-          gcoCoin = created ?? (await tx.select().from(coins).where(eq(coins.symbol, 'GCO')).limit(1))[0];
+          gcoCoin = (await tx.select().from(coins).where(eq(coins.symbol, 'GCO')).limit(1))[0];
         } else if (!gcoCoin.isVerified) {
-          const [healed] = await tx
-            .update(coins)
-            .set({ isVerified: true })
-            .where(eq(coins.id, gcoCoin.id))
-            .returning();
-          if (healed) gcoCoin = healed;
+          await tx.update(coins).set({ isVerified: true }).where(eq(coins.id, gcoCoin.id));
+          gcoCoin = (await tx.select().from(coins).where(eq(coins.id, gcoCoin.id)).limit(1))[0];
         }
 
         // 3. System GCO Treasuries
@@ -127,7 +122,7 @@ export async function ensureSystemInitialized() {
         // Rewards pool treasury backed by real balance for Earn & Referrals
         let rewardsTreasury = existingTreasuries.find((tr) => tr.treasuryCode === 'TR-GCO-REWARDS');
         if (!rewardsTreasury) {
-          const [createdRewards] = await tx
+          const [{ id: rewardsId }] = await tx
             .insert(treasuries)
             .values({
               treasuryCode: 'TR-GCO-REWARDS',
@@ -136,8 +131,9 @@ export async function ensureSystemInitialized() {
               coinId: gcoCoin.id,
               balanceCoinId: gcoCoin.id,
             })
-            .returning();
-          rewardsTreasury = createdRewards;
+            .$returningId();
+
+          rewardsTreasury = (await tx.select().from(treasuries).where(eq(treasuries.id, rewardsId)))[0];
 
           await executeLedgerTx(tx, {
             txType: 'system_genesis_rewards',
@@ -236,8 +232,9 @@ export async function ensureSystemInitialized() {
         }
 
         // 6. Optional env-based Admin bootstrap for automated Hostinger deployments
-        const envAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-        const envAdminPassword = process.env.ADMIN_PASSWORD;
+        const { cleanEnv } = await import('../db/index.ts');
+        const envAdminEmail = cleanEnv(process.env.ADMIN_EMAIL).toLowerCase();
+        const envAdminPassword = cleanEnv(process.env.ADMIN_PASSWORD);
         if (envAdminEmail && envAdminPassword && envAdminPassword.length >= 6) {
           const adminCheck = await tx
             .select({ id: users.id })
@@ -256,30 +253,30 @@ export async function ensureSystemInitialized() {
               const uid = generateUid();
               const username = 'gcoin_admin';
               const recovery = `REC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-              const [createdAdmin] = await tx
+              const [{ id: createdAdminId }] = await tx
                 .insert(users)
                 .values({
                   uid,
                   username,
                   email: envAdminEmail,
                   passwordHash: hashSeedPassword(envAdminPassword),
-                  displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'مسؤول المنصة',
+                  displayName: cleanEnv(process.env.ADMIN_DISPLAY_NAME) || 'مسؤول المنصة',
                   avatarUrl: '/src/assets/images/avatar_user_default_1796506369211.jpg',
                   role: 'super_admin',
                   isVerified: true,
                   recoveryCodeHash: hashSeedPassword(recovery),
                   referralCode: generateReferralCode(username),
                 })
-                .returning();
+                .$returningId();
 
               await tx
                 .insert(wallets)
                 .values({
-                  userId: createdAdmin.id,
+                  userId: createdAdminId,
                   coinId: gcoCoin.id,
                   availableBalance: '0.00000000',
                 })
-                .onConflictDoNothing();
+                .onDuplicateKeyUpdate({ set: { id: sql`${wallets.id}` } });
             }
           }
         }
@@ -304,7 +301,7 @@ export async function ensureUserDefaultWallets(userId: number) {
       coinId: gco.id,
       availableBalance: '0.00000000',
     })
-    .onConflictDoNothing();
+    .onDuplicateKeyUpdate({ set: { id: sql`${wallets.id}` } });
 }
 
 export function generateUid(): string {

@@ -3,14 +3,14 @@ import fs from 'fs';
 import path from 'path';
 import { Router } from 'express';
 import { eq, sql } from 'drizzle-orm';
-import { Pool } from 'pg';
+import mysql from 'mysql2/promise';
 import {
   db,
   getDatabaseConfigStatus,
   pool,
   reloadDatabasePool,
 } from '../../db/index.ts';
-import { users } from '../../db/schema.ts';
+import { platformSettings, users } from '../../db/schema.ts';
 import {
   createSessionForUser,
   generateReferralCode,
@@ -34,14 +34,17 @@ async function inspectInstallState() {
 
   if (cfg.configured) {
     try {
-      const client = await pool.connect();
+      const conn = await pool.getConnection();
       try {
-        await client.query('SELECT 1');
+        await conn.query('SELECT 1');
         dbConnected = true;
-        const reg = await client.query(`SELECT to_regclass('public.users') AS tbl`);
-        schemaReady = Boolean(reg.rows[0]?.tbl);
+        const [tblRows] = (await conn.query(
+          `SELECT table_name FROM information_schema.tables
+           WHERE table_schema = DATABASE() AND table_name = 'users' LIMIT 1`
+        )) as unknown as [Array<Record<string, unknown>>, unknown];
+        schemaReady = tblRows.length > 0;
       } finally {
-        client.release();
+        conn.release();
       }
       if (schemaReady) {
         const adminCheck = await db
@@ -52,7 +55,7 @@ async function inspectInstallState() {
         hasAdmin = adminCheck.length > 0;
       }
     } catch (err: any) {
-      dbError = err?.message || 'تعذر الاتصال بقاعدة البيانات';
+      dbError = err?.message || 'تعذر الاتصال بقاعدة بيانات MySQL';
     }
   }
 
@@ -129,75 +132,85 @@ installerRouter.post('/setup', async (req, res) => {
       adminDisplayName,
     } = req.body ?? {};
 
-    // 1. Configure database connection if not already connected
+    // 1. Configure MySQL database connection if not already connected
     if (!current.dbConnected) {
-      const cleanUrl = String(databaseUrl || '').trim();
-      const cleanHost = String(host || '').trim();
-      const cleanDb = String(database || '').trim();
-      const cleanUser = String(user || '').trim();
+      const cleanUrl = String(databaseUrl || '').trim().replace(/^["']|["']$/g, '').trim();
+      const cleanHost = String(host || '').trim().replace(/^["']|["']$/g, '');
+      const cleanDb = String(database || '').trim().replace(/^["']|["']$/g, '');
+      const cleanUser = String(user || '').trim().replace(/^["']|["']$/g, '');
       const cleanPass = String(password || '');
-      const cleanPort = Number(port || 5432);
+      const cleanPort = Number(port || 3306) || 3306;
       const sslBool = Boolean(useSsl);
 
       if (!cleanUrl && (!cleanHost || !cleanDb || !cleanUser)) {
         return res.status(400).json({
-          error: 'يرجى إدخال رابط PostgreSQL أو بيانات الخادم واسم القاعدة والمستخدم.',
+          error: 'يرجى إدخال رابط MySQL أو بيانات الخادم واسم القاعدة والمستخدم.',
         });
       }
 
-      const testPool = new Pool(
-        cleanUrl
-          ? {
-              connectionString: cleanUrl,
-              connectionTimeoutMillis: 10000,
-              ...(sslBool || cleanUrl.includes('sslmode=require')
-                ? { ssl: { rejectUnauthorized: false } }
-                : {}),
-            }
-          : {
-              host: cleanHost,
-              port: cleanPort,
-              database: cleanDb,
-              user: cleanUser,
-              password: cleanPass,
-              connectionTimeoutMillis: 10000,
-              ...(sslBool ? { ssl: { rejectUnauthorized: false } } : {}),
-            }
-      );
+      let connOpts: mysql.ConnectionOptions;
+      if (cleanUrl) {
+        let parsed: URL;
+        try {
+          parsed = new URL(cleanUrl);
+        } catch {
+          return res.status(400).json({ error: 'صيغة رابط MySQL غير صحيحة.' });
+        }
+        connOpts = {
+          host: parsed.hostname || 'localhost',
+          port: Number(parsed.port || 3306) || 3306,
+          user: decodeURIComponent(parsed.username || ''),
+          password: decodeURIComponent(parsed.password || ''),
+          database: parsed.pathname.replace(/^\//, ''),
+          connectTimeout: 10000,
+          ...(sslBool ? { ssl: { rejectUnauthorized: false } } : {}),
+        };
+      } else {
+        connOpts = {
+          host: cleanHost,
+          port: cleanPort,
+          database: cleanDb,
+          user: cleanUser,
+          password: cleanPass,
+          connectTimeout: 10000,
+          ...(sslBool ? { ssl: { rejectUnauthorized: false } } : {}),
+        };
+      }
 
       try {
-        const client = await testPool.connect();
-        await client.query('SELECT 1');
-        client.release();
+        const testConn = await mysql.createConnection(connOpts);
+        await testConn.query('SELECT 1');
+        await testConn.end();
       } catch (connErr: any) {
-        await testPool.end().catch(() => {});
         return res.status(400).json({
-          error: `فشل الاتصال بقاعدة البيانات: ${connErr?.message || 'تحقق من البيانات'}`,
+          error: `فشل الاتصال بقاعدة بيانات MySQL: ${connErr?.message || 'تحقق من البيانات'}`,
         });
       }
-      await testPool.end().catch(() => {});
 
       const envUpdates: Record<string, string> = {};
       if (cleanUrl) {
         process.env.DATABASE_URL = cleanUrl;
         envUpdates.DATABASE_URL = cleanUrl;
-        if (sslBool) {
-          process.env.DATABASE_SSL = 'true';
-          envUpdates.DATABASE_SSL = 'true';
+        process.env.DATABASE_SSL = sslBool ? 'true' : 'false';
+        envUpdates.DATABASE_SSL = sslBool ? 'true' : 'false';
+        if (process.env.DB_HOST?.startsWith('/app/cloudsql/')) {
+          delete process.env.DB_HOST;
         }
       } else {
-        process.env.SQL_HOST = cleanHost;
-        process.env.SQL_PORT = String(cleanPort);
-        process.env.SQL_DB_NAME = cleanDb;
-        process.env.SQL_USER = cleanUser;
-        process.env.SQL_PASSWORD = cleanPass;
-        process.env.SQL_SSL = sslBool ? 'true' : 'false';
-        envUpdates.SQL_HOST = cleanHost;
-        envUpdates.SQL_PORT = String(cleanPort);
-        envUpdates.SQL_DB_NAME = cleanDb;
-        envUpdates.SQL_USER = cleanUser;
-        envUpdates.SQL_PASSWORD = cleanPass;
-        envUpdates.SQL_SSL = sslBool ? 'true' : 'false';
+        delete process.env.DATABASE_URL;
+        delete process.env.MYSQL_URL;
+        process.env.DB_HOST = cleanHost;
+        process.env.DB_PORT = String(cleanPort);
+        process.env.DB_NAME = cleanDb;
+        process.env.DB_USER = cleanUser;
+        process.env.DB_PASSWORD = cleanPass;
+        process.env.DB_SSL = sslBool ? 'true' : 'false';
+        envUpdates.DB_HOST = cleanHost;
+        envUpdates.DB_PORT = String(cleanPort);
+        envUpdates.DB_NAME = cleanDb;
+        envUpdates.DB_USER = cleanUser;
+        envUpdates.DB_PASSWORD = cleanPass;
+        envUpdates.DB_SSL = sslBool ? 'true' : 'false';
       }
 
       try {
@@ -210,7 +223,7 @@ installerRouter.post('/setup', async (req, res) => {
       await reloadDatabasePool();
     }
 
-    // 2. Create all database tables & seed core GCO ecosystem
+    // 2. Create all MySQL tables & seed core GCO ecosystem
     await ensureSystemInitialized();
 
     // 3. Create initial Super Admin if none exists yet
@@ -244,7 +257,7 @@ installerRouter.post('/setup', async (req, res) => {
 
       const recoveryCode = `REC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
       const username = 'gcoin_admin';
-      const [created] = await db
+      const [{ id: createdId }] = await db
         .insert(users)
         .values({
           uid: generateUid(),
@@ -258,7 +271,9 @@ installerRouter.post('/setup', async (req, res) => {
           recoveryCodeHash: hashPassword(recoveryCode),
           referralCode: generateReferralCode(username),
         })
-        .returning();
+        .$returningId();
+
+      const [created] = await db.select().from(users).where(eq(users.id, createdId));
 
       await ensureUserDefaultWallets(created.id);
       const { token } = await createSessionForUser(
@@ -273,7 +288,6 @@ installerRouter.post('/setup', async (req, res) => {
     }
 
     if (appName && String(appName).trim()) {
-      const { platformSettings } = await import('../../db/schema.ts');
       await db.update(platformSettings).set({ appName: String(appName).trim() });
     }
 

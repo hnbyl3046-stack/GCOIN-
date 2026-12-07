@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { Router } from 'express';
-import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   apiUsageLogs,
@@ -355,7 +355,7 @@ ecosystemRouter.post('/projects/:id/members', async (req: AuthedRequest, res) =>
       .where(eq(users.username, String(req.body?.username || '').trim()));
     if (!memberUser) return res.status(404).json({ error: 'User not found' });
 
-    const [created] = await db
+    const [{ id: memberId }] = await db
       .insert(projectMembers)
       .values({
         projectId,
@@ -363,7 +363,8 @@ ecosystemRouter.post('/projects/:id/members', async (req: AuthedRequest, res) =>
         role: String(req.body?.role || 'member'),
         canApproveExpense: Boolean(req.body?.canApproveExpense),
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(projectMembers).where(eq(projectMembers.id, memberId));
     res.status(201).json({ member: created });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to add member' });
@@ -412,7 +413,7 @@ ecosystemRouter.get('/community', async (req: AuthedRequest, res) => {
 ecosystemRouter.post('/community/posts', async (req: AuthedRequest, res) => {
   const content = String(req.body?.content || '').trim();
   if (!content) return res.status(400).json({ error: 'Post content required' });
-  const [created] = await db
+  const [{ id: postId }] = await db
     .insert(communityPosts)
     .values({
       userId: req.authUser!.id,
@@ -420,7 +421,8 @@ ecosystemRouter.post('/community/posts', async (req: AuthedRequest, res) => {
       content,
       coinTag: req.body?.coinTag ? String(req.body.coinTag).toUpperCase() : null,
     })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(communityPosts).where(eq(communityPosts.id, postId));
   res.status(201).json({ post: created });
 });
 
@@ -457,10 +459,11 @@ ecosystemRouter.post('/community/posts/:id/comment', async (req: AuthedRequest, 
   const postId = Number(req.params.id);
   const content = String(req.body?.content || '').trim();
   if (!content) return res.status(400).json({ error: 'Comment required' });
-  const [created] = await db
+  const [{ id: commentId }] = await db
     .insert(communityComments)
     .values({ postId, userId: req.authUser!.id, content })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(communityComments).where(eq(communityComments.id, commentId));
   await db
     .update(communityPosts)
     .set({ commentsCount: sql`${communityPosts.commentsCount} + 1` })
@@ -474,19 +477,20 @@ ecosystemRouter.post('/community/follow/:userId', async (req: AuthedRequest, res
   await db
     .insert(communityFollows)
     .values({ followerId: req.authUser!.id, followingId: targetId })
-    .onConflictDoNothing();
+    .onDuplicateKeyUpdate({ set: { id: sql`${communityFollows.id}` } });
   res.json({ following: true });
 });
 
 ecosystemRouter.post('/community/groups', async (req: AuthedRequest, res) => {
-  const [created] = await db
+  const [{ id: groupId }] = await db
     .insert(communityGroups)
     .values({
       name: String(req.body?.name || '').trim(),
       description: String(req.body?.description || '').trim(),
       ownerUserId: req.authUser!.id,
     })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(communityGroups).where(eq(communityGroups.id, groupId));
   res.status(201).json({ group: created });
 });
 
@@ -511,16 +515,17 @@ ecosystemRouter.post('/community/dm/:peerId', async (req: AuthedRequest, res) =>
   const peer = Number(req.params.peerId);
   const message = String(req.body?.message || '').trim();
   if (!message) return res.status(400).json({ error: 'Message required' });
-  const [created] = await db
+  const [{ id: dmId }] = await db
     .insert(directMessages)
     .values({ senderId: me, receiverId: peer, message })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(directMessages).where(eq(directMessages.id, dmId));
   emitToUser(peer, 'dm:new', created);
   res.status(201).json({ message: created });
 });
 
 ecosystemRouter.post('/community/reports', async (req: AuthedRequest, res) => {
-  const [created] = await db
+  const [{ id: reportId }] = await db
     .insert(contentReports)
     .values({
       reporterId: req.authUser!.id,
@@ -528,7 +533,8 @@ ecosystemRouter.post('/community/reports', async (req: AuthedRequest, res) => {
       targetId: Number(req.body?.targetId),
       reason: String(req.body?.reason || 'Inappropriate content'),
     })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(contentReports).where(eq(contentReports.id, reportId));
   res.status(201).json({ report: created });
 });
 
@@ -648,7 +654,7 @@ ecosystemRouter.get('/mini-apps', async (_req, res) => {
 ecosystemRouter.post('/mini-apps', async (req: AuthedRequest, res) => {
   const { name, description, category, endpointUrl, permissions } = req.body ?? {};
   if (!name || !endpointUrl) return res.status(400).json({ error: 'Name and endpoint URL required' });
-  const [created] = await db
+  const [{ id: appId }] = await db
     .insert(miniApps)
     .values({
       developerUserId: req.authUser!.id,
@@ -659,29 +665,32 @@ ecosystemRouter.post('/mini-apps', async (req: AuthedRequest, res) => {
       permissionsJson: JSON.stringify(Array.isArray(permissions) ? permissions : ['read:balance']),
       status: 'pending',
     })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(miniApps).where(eq(miniApps.id, appId));
   res.status(201).json({ app: created });
 });
 
 ecosystemRouter.post('/mini-apps/:id/rate', async (req: AuthedRequest, res) => {
+  const appId = Number(req.params.id);
   const rating = Math.min(5, Math.max(1, Number(req.body?.rating || 5)));
-  const [updated] = await db
+  await db
     .update(miniApps)
     .set({
       ratingSum: sql`${miniApps.ratingSum} + ${rating}`,
       ratingCount: sql`${miniApps.ratingCount} + 1`,
     })
-    .where(eq(miniApps.id, Number(req.params.id)))
-    .returning();
+    .where(eq(miniApps.id, appId));
+  const [updated] = await db.select().from(miniApps).where(eq(miniApps.id, appId));
   res.json({ app: updated });
 });
 
 ecosystemRouter.post('/mini-apps/:id/install', async (req: AuthedRequest, res) => {
-  const [updated] = await db
+  const appId = Number(req.params.id);
+  await db
     .update(miniApps)
     .set({ installCount: sql`${miniApps.installCount} + 1` })
-    .where(eq(miniApps.id, Number(req.params.id)))
-    .returning();
+    .where(eq(miniApps.id, appId));
+  const [updated] = await db.select().from(miniApps).where(eq(miniApps.id, appId));
   res.json({ app: updated });
 });
 
@@ -720,7 +729,7 @@ ecosystemRouter.get('/developer', async (req: AuthedRequest, res) => {
       ? await db
           .select()
           .from(apiUsageLogs)
-          .where(sql`${apiUsageLogs.apiKeyId} = ANY(${keyIds})`)
+          .where(inArray(apiUsageLogs.apiKeyId, keyIds))
           .orderBy(desc(apiUsageLogs.createdAt))
           .limit(30)
       : [];
@@ -732,7 +741,7 @@ ecosystemRouter.post('/developer/keys', async (req: AuthedRequest, res) => {
   const { name, permissions, isSandbox, rateLimitPerMin } = req.body ?? {};
   const prefix = isSandbox ? 'gc_sbx_' : 'gc_live_';
   const rawSecret = `${prefix}${crypto.randomBytes(20).toString('hex')}`;
-  const [created] = await db
+  const [{ id: keyId }] = await db
     .insert(developerApiKeys)
     .values({
       userId: req.authUser!.id,
@@ -743,7 +752,8 @@ ecosystemRouter.post('/developer/keys', async (req: AuthedRequest, res) => {
       rateLimitPerMin: Math.min(600, Math.max(10, Number(rateLimitPerMin || 60))),
       isSandbox: Boolean(isSandbox),
     })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(developerApiKeys).where(eq(developerApiKeys.id, keyId));
 
   res.status(201).json({ apiKey: created, rawSecret }); // Raw secret shown once
 });
@@ -762,7 +772,7 @@ ecosystemRouter.post('/developer/webhooks', async (req: AuthedRequest, res) => {
     return res.status(400).json({ error: 'Webhook URL must use HTTPS' });
   }
   const secret = `whsec_${crypto.randomBytes(16).toString('hex')}`;
-  const [created] = await db
+  const [{ id: webhookId }] = await db
     .insert(developerWebhooks)
     .values({
       userId: req.authUser!.id,
@@ -770,7 +780,8 @@ ecosystemRouter.post('/developer/webhooks', async (req: AuthedRequest, res) => {
       eventsJson: JSON.stringify(Array.isArray(events) ? events : ['transfer.completed', 'trade.matched']),
       secretHash: hashToken(secret),
     })
-    .returning();
+    .$returningId();
+  const [created] = await db.select().from(developerWebhooks).where(eq(developerWebhooks.id, webhookId));
   res.status(201).json({ webhook: created, signingSecret: secret });
 });
 
@@ -862,7 +873,7 @@ ecosystemRouter.get('/support/tickets', async (req: AuthedRequest, res) => {
       ? await db
           .select()
           .from(ticketMessages)
-          .where(sql`${ticketMessages.ticketId} = ANY(${ids})`)
+          .where(inArray(ticketMessages.ticketId, ids))
           .orderBy(asc(ticketMessages.createdAt))
       : [];
   res.json({ tickets: rows, messages: msgs });
@@ -871,7 +882,7 @@ ecosystemRouter.get('/support/tickets', async (req: AuthedRequest, res) => {
 ecosystemRouter.post('/support/tickets', async (req: AuthedRequest, res) => {
   const { subject, category, priority, message } = req.body ?? {};
   const ticketRef = `TKT-${Date.now().toString(36).toUpperCase()}`;
-  const [ticket] = await db
+  const [{ id: ticketId }] = await db
     .insert(supportTickets)
     .values({
       ticketRef,
@@ -880,7 +891,8 @@ ecosystemRouter.post('/support/tickets', async (req: AuthedRequest, res) => {
       category: String(category || 'general'),
       priority: String(priority || 'normal'),
     })
-    .returning();
+    .$returningId();
+  const [ticket] = await db.select().from(supportTickets).where(eq(supportTickets.id, ticketId));
 
   if (message) {
     await db.insert(ticketMessages).values({
@@ -909,7 +921,7 @@ ecosystemRouter.post('/support/tickets/:id/messages', async (req: AuthedRequest,
   if (!ticket || ticket.userId !== req.authUser!.id) {
     return res.status(403).json({ error: 'Forbidden' });
   }
-  const [msg] = await db
+  const [{ id: msgId }] = await db
     .insert(ticketMessages)
     .values({
       ticketId,
@@ -917,32 +929,33 @@ ecosystemRouter.post('/support/tickets/:id/messages', async (req: AuthedRequest,
       isStaff: false,
       message: String(req.body?.message || '').trim(),
     })
-    .returning();
+    .$returningId();
+  const [msg] = await db.select().from(ticketMessages).where(eq(ticketMessages.id, msgId));
   res.status(201).json({ message: msg });
 });
 
 // 8. Real-Time Aggregated Analytics Center
 ecosystemRouter.get('/analytics', async (_req, res) => {
-  const [usersCount] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
-  const [coinsCount] = await db.select({ count: sql<number>`count(*)::int` }).from(coins);
+  const [usersCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(users);
+  const [coinsCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(coins);
   const [tradesAgg] = await db
     .select({
-      count: sql<number>`count(*)::int`,
-      volumeGco: sql<string>`coalesce(sum(${trades.totalGco}), 0)::text`,
-      feesGco: sql<string>`coalesce(sum(${trades.feeGco}), 0)::text`,
+      count: sql<number>`COUNT(*)`,
+      volumeGco: sql<string>`COALESCE(SUM(${trades.totalGco}), 0)`,
+      feesGco: sql<string>`COALESCE(SUM(${trades.feeGco}), 0)`,
     })
     .from(trades);
   const [liqAgg] = await db
     .select({
-      totalReserveGco: sql<string>`coalesce(sum(${liquidityPools.reserveGco}), 0)::text`,
+      totalReserveGco: sql<string>`COALESCE(SUM(${liquidityPools.reserveGco}), 0)`,
     })
     .from(liquidityPools);
-  const [projectsCount] = await db.select({ count: sql<number>`count(*)::int` }).from(projects);
+  const [projectsCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(projects);
   const [earnCount] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`COUNT(*)` })
     .from(earnSubscriptions);
   const [disputesCount] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`COUNT(*)` })
     .from(p2pTrades)
     .where(eq(p2pTrades.status, 'disputed'));
 
@@ -985,17 +998,17 @@ ecosystemRouter.get('/analytics', async (_req, res) => {
 
   res.json({
     metrics: {
-      totalUsers: usersCount?.count ?? 0,
-      totalCoins: coinsCount?.count ?? 0,
-      totalTrades: tradesAgg?.count ?? 0,
-      tradeVolumeGco: tradesAgg?.volumeGco ?? '0',
-      tradeFeesGco: tradesAgg?.feesGco ?? '0',
-      liquidityReserveGco: liqAgg?.totalReserveGco ?? '0',
+      totalUsers: Number(usersCount?.count ?? 0),
+      totalCoins: Number(coinsCount?.count ?? 0),
+      totalTrades: Number(tradesAgg?.count ?? 0),
+      tradeVolumeGco: String(tradesAgg?.volumeGco ?? '0'),
+      tradeFeesGco: String(tradesAgg?.feesGco ?? '0'),
+      liquidityReserveGco: String(liqAgg?.totalReserveGco ?? '0'),
       totalCreatorEarningsGco: formatUnits(totalCreatorEarningsGco),
       totalPlatformEarningsGco: formatUnits(totalPlatformEarningsGco),
-      totalProjects: projectsCount?.count ?? 0,
-      activeEarnSubscriptions: earnCount?.count ?? 0,
-      openDisputes: disputesCount?.count ?? 0,
+      totalProjects: Number(projectsCount?.count ?? 0),
+      activeEarnSubscriptions: Number(earnCount?.count ?? 0),
+      openDisputes: Number(disputesCount?.count ?? 0),
     },
     perCoinRevenue,
     recentLedger,
@@ -1030,7 +1043,7 @@ ecosystemRouter.post('/price-alerts', async (req: AuthedRequest, res) => {
       return res.status(400).json({ error: 'Valid coin and positive target price required' });
     }
 
-    const [created] = await db
+    const [{ id: alertId }] = await db
       .insert(priceAlerts)
       .values({
         userId: req.authUser!.id,
@@ -1040,10 +1053,10 @@ ecosystemRouter.post('/price-alerts', async (req: AuthedRequest, res) => {
         isActive: true,
         isTriggered: false,
       })
-      .returning();
+      .$returningId();
 
     await evaluatePriceAlertsForCoin(coinId);
-    const [refreshed] = await db.select().from(priceAlerts).where(eq(priceAlerts.id, created.id));
+    const [refreshed] = await db.select().from(priceAlerts).where(eq(priceAlerts.id, alertId));
     res.status(201).json({ alert: refreshed });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to create price alert' });
@@ -1078,12 +1091,18 @@ ecosystemRouter.get('/search', async (req: AuthedRequest, res) => {
   if (q.length < 2) {
     return res.json({ coins: [], users: [], articles: [], transactions: [] });
   }
-  const pattern = `%${q}%`;
+  const pattern = `%${q.toLowerCase()}%`;
 
   const matchedCoins = await db
     .select()
     .from(coins)
-    .where(or(ilike(coins.name, pattern), ilike(coins.symbol, pattern), ilike(coins.internalCoinId, pattern)))
+    .where(
+      or(
+        sql`LOWER(${coins.name}) LIKE ${pattern}`,
+        sql`LOWER(${coins.symbol}) LIKE ${pattern}`,
+        sql`LOWER(${coins.internalCoinId}) LIKE ${pattern}`
+      )
+    )
     .limit(12);
 
   const matchedUsers = await db
@@ -1096,13 +1115,27 @@ ecosystemRouter.get('/search', async (req: AuthedRequest, res) => {
       isVerified: users.isVerified,
     })
     .from(users)
-    .where(or(ilike(users.username, pattern), ilike(users.displayName, pattern), ilike(users.uid, pattern)))
+    .where(
+      or(
+        sql`LOWER(${users.username}) LIKE ${pattern}`,
+        sql`LOWER(${users.displayName}) LIKE ${pattern}`,
+        sql`LOWER(${users.uid}) LIKE ${pattern}`
+      )
+    )
     .limit(10);
 
   const matchedArticles = await db
     .select()
     .from(learnArticles)
-    .where(and(eq(learnArticles.isPublished, true), or(ilike(learnArticles.title, pattern), ilike(learnArticles.summary, pattern))))
+    .where(
+      and(
+        eq(learnArticles.isPublished, true),
+        or(
+          sql`LOWER(${learnArticles.title}) LIKE ${pattern}`,
+          sql`LOWER(${learnArticles.summary}) LIKE ${pattern}`
+        )
+      )
+    )
     .limit(10);
 
   const matchedTransactions = await db
@@ -1111,7 +1144,10 @@ ecosystemRouter.get('/search', async (req: AuthedRequest, res) => {
     .where(
       and(
         eq(ledgerTransactions.initiatorUserId, req.authUser!.id),
-        or(ilike(ledgerTransactions.description, pattern), ilike(ledgerTransactions.txRef, pattern))
+        or(
+          sql`LOWER(${ledgerTransactions.description}) LIKE ${pattern}`,
+          sql`LOWER(${ledgerTransactions.txRef}) LIKE ${pattern}`
+        )
       )
     )
     .orderBy(desc(ledgerTransactions.createdAt))
@@ -1131,31 +1167,36 @@ ecosystemRouter.get('/system/status', async (_req, res) => {
   await db.execute(sql`SELECT 1`);
   const dbLatencyMs = Math.max(1, Date.now() - started);
 
-  const [debitCreditCheck] = await db.execute(sql`
+  const [execRows] = (await db.execute(sql`
     SELECT
-      COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE 0 END), 0)::text AS total_debits,
-      COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount ELSE 0 END), 0)::text AS total_credits,
-      COUNT(*)::int AS total_entries
+      COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE 0 END), 0) AS total_debits,
+      COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount ELSE 0 END), 0) AS total_credits,
+      COUNT(*) AS total_entries
     FROM ledger_entries
-  `).then((r) => r.rows as Array<{ total_debits: string; total_credits: string; total_entries: number }>);
+  `)) as unknown as [
+    Array<{ total_debits: string | number; total_credits: string | number; total_entries: string | number }>,
+    unknown,
+  ];
+  const debitCreditCheck = execRows[0];
 
   const [openOrdersAgg] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`COUNT(*)` })
     .from(exchangeOrders)
     .where(or(eq(exchangeOrders.status, 'open'), eq(exchangeOrders.status, 'partial')));
-  const [poolsAgg] = await db.select({ count: sql<number>`count(*)::int` }).from(liquidityPools);
+  const [poolsAgg] = await db.select({ count: sql<number>`COUNT(*)` }).from(liquidityPools);
 
   const ledgerBalanced =
-    parseUnits(debitCreditCheck?.total_debits || '0') === parseUnits(debitCreditCheck?.total_credits || '0');
+    parseUnits(String(debitCreditCheck?.total_debits ?? '0')) ===
+    parseUnits(String(debitCreditCheck?.total_credits ?? '0'));
 
   res.json({
     overallStatus: ledgerBalanced ? 'operational' : 'degraded',
     checkedAt: new Date().toISOString(),
     services: [
-      { key: 'database', nameAr: 'قاعدة البيانات السحابية PostgreSQL', status: 'operational', latencyMs: dbLatencyMs },
+      { key: 'database', nameAr: 'قاعدة البيانات MySQL', status: 'operational', latencyMs: dbLatencyMs },
       { key: 'ledger', nameAr: 'دفتر الأستاذ المزدوج (Double-Entry)', status: ledgerBalanced ? 'operational' : 'degraded', entriesCount: Number(debitCreditCheck?.total_entries || 0) },
-      { key: 'exchange', nameAr: 'محرك التداول الفوري وسوق الأوامر', status: 'operational', activeOrders: openOrdersAgg?.count ?? 0 },
-      { key: 'liquidity', nameAr: 'برك السيولة والتسعير الآلي AMM', status: 'operational', activePools: poolsAgg?.count ?? 0 },
+      { key: 'exchange', nameAr: 'محرك التداول الفوري وسوق الأوامر', status: 'operational', activeOrders: Number(openOrdersAgg?.count ?? 0) },
+      { key: 'liquidity', nameAr: 'برك السيولة والتسعير الآلي AMM', status: 'operational', activePools: Number(poolsAgg?.count ?? 0) },
       { key: 'websocket', nameAr: 'خادم التحديثات الفورية WebSocket', status: 'operational' },
     ],
   });

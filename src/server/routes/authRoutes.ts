@@ -102,7 +102,7 @@ authRouter.post('/register', rateLimit(20, 60_000), async (req, res) => {
     const recoveryCode = `REC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const uid = generateUid();
 
-    const [created] = await db
+    const [{ id: createdId }] = await db
       .insert(users)
       .values({
         uid,
@@ -118,7 +118,8 @@ authRouter.post('/register', rateLimit(20, 60_000), async (req, res) => {
         referredByUserId: referrerId,
         referralRewardStatus: referrerId ? 'pending' : 'none',
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(users).where(eq(users.id, createdId));
 
     await ensureUserDefaultWallets(created.id);
 
@@ -431,7 +432,7 @@ authRouter.post('/wallet-lock/toggle', requireAuth, async (req: AuthedRequest, r
 
 authRouter.patch('/profile', requireAuth, async (req: AuthedRequest, res) => {
   const { displayName, bio, telegramHandle, avatarUrl } = req.body ?? {};
-  const [updated] = await db
+  await db
     .update(users)
     .set({
       ...(displayName ? { displayName: String(displayName).trim() } : {}),
@@ -440,8 +441,8 @@ authRouter.patch('/profile', requireAuth, async (req: AuthedRequest, res) => {
       ...(avatarUrl ? { avatarUrl: String(avatarUrl).trim() } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(users.id, req.authUser!.id))
-    .returning();
+    .where(eq(users.id, req.authUser!.id));
+  const [updated] = await db.select().from(users).where(eq(users.id, req.authUser!.id));
 
   const { passwordHash: _p, recoveryCodeHash: _r, twoFactorCode: _t, ...safeUser } = updated;
   res.json({ user: safeUser });

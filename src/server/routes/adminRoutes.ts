@@ -169,7 +169,7 @@ adminRouter.patch('/settings', async (req: AuthedRequest, res) => {
   const current = await getPlatformSettingsRow();
   const body = req.body ?? {};
 
-  const [updated] = await db
+  await db
     .update(platformSettings)
     .set({
       ...(body.appName ? { appName: String(body.appName) } : {}),
@@ -203,8 +203,8 @@ adminRouter.patch('/settings', async (req: AuthedRequest, res) => {
       ...(body.announcementsJson ? { announcementsJson: String(body.announcementsJson) } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(platformSettings.id, current.id))
-    .returning();
+    .where(eq(platformSettings.id, current.id));
+  const [updated] = await db.select().from(platformSettings).where(eq(platformSettings.id, current.id));
 
   await db.insert(auditLogs).values({
     actorUserId: req.authUser!.id,
@@ -518,12 +518,13 @@ adminRouter.post('/projects/:id/action', async (req: AuthedRequest, res) => {
     if (!['active', 'funded', 'completed', 'suspended'].includes(status)) {
       return res.status(400).json({ error: 'حالة المشروع غير صالحة' });
     }
-    const [updated] = await db
+    const [existingProj] = await db.select().from(projects).where(eq(projects.id, projectId));
+    if (!existingProj) return res.status(404).json({ error: 'المشروع غير موجود' });
+    await db
       .update(projects)
       .set({ status })
-      .where(eq(projects.id, projectId))
-      .returning();
-    if (!updated) return res.status(404).json({ error: 'المشروع غير موجود' });
+      .where(eq(projects.id, projectId));
+    const [updated] = await db.select().from(projects).where(eq(projects.id, projectId));
 
     await db.insert(auditLogs).values({
       actorUserId: req.authUser!.id,
@@ -587,7 +588,7 @@ adminRouter.post('/earn', async (req: AuthedRequest, res) => {
       .limit(1);
 
     const targetCoinId = Number(coinId) || gco.id;
-    const [created] = await db
+    const [{ id: earnId }] = await db
       .insert(earnProducts)
       .values({
         title: String(title).trim(),
@@ -601,7 +602,8 @@ adminRouter.post('/earn', async (req: AuthedRequest, res) => {
         rewardSourceTreasuryId: rewardsTr?.id ?? null,
         isActive: true,
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(earnProducts).where(eq(earnProducts.id, earnId));
 
     res.status(201).json({ product: created });
   } catch (err: any) {
@@ -614,11 +616,11 @@ adminRouter.post('/earn/:id/toggle', async (req: AuthedRequest, res) => {
     const id = Number(req.params.id);
     const [prod] = await db.select().from(earnProducts).where(eq(earnProducts.id, id));
     if (!prod) return res.status(404).json({ error: 'الخطة غير موجودة' });
-    const [updated] = await db
+    await db
       .update(earnProducts)
       .set({ isActive: !prod.isActive })
-      .where(eq(earnProducts.id, id))
-      .returning();
+      .where(eq(earnProducts.id, id));
+    const [updated] = await db.select().from(earnProducts).where(eq(earnProducts.id, id));
     res.json({ product: updated });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'فشل تحديث خطة الادخار' });
@@ -663,12 +665,13 @@ adminRouter.post('/p2p/:id/resolve', async (req: AuthedRequest, res) => {
 });
 
 adminRouter.post('/mini-apps/:id/review', async (req: AuthedRequest, res) => {
+  const appId = Number(req.params.id);
   const status = req.body?.status === 'approved' ? 'approved' : 'rejected';
-  const [updated] = await db
+  await db
     .update(miniApps)
     .set({ status })
-    .where(eq(miniApps.id, Number(req.params.id)))
-    .returning();
+    .where(eq(miniApps.id, appId));
+  const [updated] = await db.select().from(miniApps).where(eq(miniApps.id, appId));
   res.json({ app: updated });
 });
 
@@ -817,15 +820,15 @@ adminRouter.post('/support/tickets/:id/reply', async (req: AuthedRequest, res) =
       message: String(message).trim(),
     });
   }
-  const [updated] = await db
+  await db
     .update(supportTickets)
     .set({
       status: ['open', 'in_progress', 'resolved'].includes(status) ? status : 'in_progress',
       assignedAdminId: req.authUser!.id,
       updatedAt: new Date(),
     })
-    .where(eq(supportTickets.id, ticketId))
-    .returning();
+    .where(eq(supportTickets.id, ticketId));
+  const [updated] = await db.select().from(supportTickets).where(eq(supportTickets.id, ticketId));
   res.json({ ticket: updated });
 });
 
@@ -834,7 +837,7 @@ adminRouter.post('/learn', async (req: AuthedRequest, res) => {
   try {
     const { category, title, summary, content } = req.body ?? {};
     if (!title || !content) return res.status(400).json({ error: 'العنوان والمحتوى مطلوبان' });
-    const [created] = await db
+    const [{ id: articleId }] = await db
       .insert(learnArticles)
       .values({
         category: ['news', 'tutorials', 'faq'].includes(category) ? category : 'news',
@@ -844,7 +847,8 @@ adminRouter.post('/learn', async (req: AuthedRequest, res) => {
         authorUserId: req.authUser!.id,
         isPublished: true,
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(learnArticles).where(eq(learnArticles.id, articleId));
     res.status(201).json({ article: created });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'فشل نشر المقال' });

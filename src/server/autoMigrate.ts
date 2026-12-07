@@ -10,684 +10,780 @@ export function resetSchemaReadyFlag() {
 
 const SCHEMA_STATEMENTS: string[] = [
   // 1. Users & Security
-  `CREATE TABLE IF NOT EXISTS "users" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "uid" text NOT NULL UNIQUE,
-    "username" text NOT NULL UNIQUE,
-    "email" text UNIQUE,
-    "password_hash" text,
-    "display_name" text NOT NULL,
-    "avatar_url" text,
-    "bio" text DEFAULT '',
-    "role" text DEFAULT 'user' NOT NULL,
-    "membership_tier" text DEFAULT 'Free' NOT NULL,
-    "membership_expires_at" timestamp,
-    "auto_renew" boolean DEFAULT false NOT NULL,
-    "membership_cancelled" boolean DEFAULT false NOT NULL,
-    "is_verified" boolean DEFAULT false NOT NULL,
-    "is_banned" boolean DEFAULT false NOT NULL,
-    "wallet_locked" boolean DEFAULT false NOT NULL,
-    "two_factor_enabled" boolean DEFAULT false NOT NULL,
-    "two_factor_code" text,
-    "recovery_code_hash" text,
-    "failed_login_attempts" integer DEFAULT 0 NOT NULL,
-    "locked_until" timestamp,
-    "referral_code" text NOT NULL UNIQUE,
-    "referred_by_user_id" integer,
-    "referral_reward_status" text DEFAULT 'none' NOT NULL,
-    "loyalty_points" integer DEFAULT 0 NOT NULL,
-    "telegram_handle" text,
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`users\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`uid\` VARCHAR(191) NOT NULL UNIQUE,
+    \`username\` VARCHAR(191) NOT NULL UNIQUE,
+    \`email\` VARCHAR(191) UNIQUE,
+    \`password_hash\` TEXT,
+    \`display_name\` VARCHAR(255) NOT NULL,
+    \`avatar_url\` TEXT,
+    \`bio\` TEXT,
+    \`role\` VARCHAR(64) NOT NULL DEFAULT 'user',
+    \`membership_tier\` VARCHAR(64) NOT NULL DEFAULT 'Free',
+    \`membership_expires_at\` DATETIME NULL DEFAULT NULL,
+    \`auto_renew\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`membership_cancelled\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`is_verified\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`is_banned\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`wallet_locked\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`two_factor_enabled\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`two_factor_code\` VARCHAR(32),
+    \`recovery_code_hash\` TEXT,
+    \`failed_login_attempts\` INT NOT NULL DEFAULT 0,
+    \`locked_until\` DATETIME NULL DEFAULT NULL,
+    \`referral_code\` VARCHAR(191) NOT NULL UNIQUE,
+    \`referred_by_user_id\` INT,
+    \`referral_reward_status\` VARCHAR(64) NOT NULL DEFAULT 'none',
+    \`loyalty_points\` INT NOT NULL DEFAULT 0,
+    \`telegram_handle\` VARCHAR(191),
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "user_sessions" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "session_token_hash" text NOT NULL UNIQUE,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "device_name" text NOT NULL,
-    "ip_address" text,
-    "user_agent" text,
-    "is_revoked" boolean DEFAULT false NOT NULL,
-    "last_active_at" timestamp DEFAULT now() NOT NULL,
-    "expires_at" timestamp NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`user_sessions\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`session_token_hash\` VARCHAR(191) NOT NULL UNIQUE,
+    \`user_id\` INT NOT NULL,
+    \`device_name\` VARCHAR(255) NOT NULL,
+    \`ip_address\` VARCHAR(128),
+    \`user_agent\` TEXT,
+    \`is_revoked\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`last_active_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`expires_at\` DATETIME NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_user_sessions_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "login_logs" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer REFERENCES "users"("id"),
-    "identifier" text NOT NULL,
-    "status" text NOT NULL,
-    "ip_address" text,
-    "device_name" text,
-    "reason" text,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`login_logs\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT,
+    \`identifier\` VARCHAR(255) NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL,
+    \`ip_address\` VARCHAR(128),
+    \`device_name\` VARCHAR(255),
+    \`reason\` VARCHAR(255),
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_login_logs_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "security_alerts" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "severity" text DEFAULT 'info' NOT NULL,
-    "title" text NOT NULL,
-    "description" text NOT NULL,
-    "is_resolved" boolean DEFAULT false NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`security_alerts\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`severity\` VARCHAR(64) NOT NULL DEFAULT 'info',
+    \`title\` VARCHAR(255) NOT NULL,
+    \`description\` TEXT NOT NULL,
+    \`is_resolved\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_security_alerts_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 2. Platform Configuration
-  `CREATE TABLE IF NOT EXISTS "platform_settings" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "app_name" text DEFAULT 'Gcoin Wallet' NOT NULL,
-    "logo_url" text DEFAULT '/src/assets/images/gcoin_logo_emblem_1796506368969.jpg',
-    "coin_creation_fee_gco" numeric(24, 8) DEFAULT '5.00000000' NOT NULL,
-    "creator_allocation_pct" numeric(10, 4) DEFAULT '10.0000' NOT NULL,
-    "default_transfer_fee_gco" numeric(24, 8) DEFAULT '0.50000000' NOT NULL,
-    "trading_fee_pct" numeric(10, 4) DEFAULT '0.2000' NOT NULL,
-    "p2p_fee_pct" numeric(10, 4) DEFAULT '0.2000' NOT NULL,
-    "platform_fee_share_pct" numeric(10, 4) DEFAULT '70.0000' NOT NULL,
-    "creator_fee_share_pct" numeric(10, 4) DEFAULT '30.0000' NOT NULL,
-    "daily_transfer_limit_gco" numeric(24, 8) DEFAULT '50000.00000000' NOT NULL,
-    "telegram_channel_url" text DEFAULT 'https://t.me/gcoin_official' NOT NULL,
-    "support_url" text DEFAULT 'https://t.me/gcoin_support' NOT NULL,
-    "payment_methods_json" text DEFAULT '["Bank Transfer","InstaPay","Vodafone Cash","Wise","Revolut"]' NOT NULL,
-    "announcements_json" text DEFAULT '[{"id":"ann-1","title":"GCO Pegged 1:1 USD","titleAr":"عملة GCO مرتبطة 1:1 بالدولار","body":"GCO serves as the core settlement currency across all ecosystem markets.","bodyAr":"تعمل عملة GCO كعملة تسوية أساسية في كافة أسواق المنظومة."}]' NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`platform_settings\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`app_name\` VARCHAR(255) NOT NULL DEFAULT 'Gcoin Wallet',
+    \`logo_url\` VARCHAR(512) DEFAULT '/src/assets/images/gcoin_logo_emblem_1796506368969.jpg',
+    \`coin_creation_fee_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '5.00000000',
+    \`creator_allocation_pct\` DECIMAL(10, 4) NOT NULL DEFAULT '10.0000',
+    \`default_transfer_fee_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '0.50000000',
+    \`trading_fee_pct\` DECIMAL(10, 4) NOT NULL DEFAULT '0.2000',
+    \`p2p_fee_pct\` DECIMAL(10, 4) NOT NULL DEFAULT '0.2000',
+    \`platform_fee_share_pct\` DECIMAL(10, 4) NOT NULL DEFAULT '70.0000',
+    \`creator_fee_share_pct\` DECIMAL(10, 4) NOT NULL DEFAULT '30.0000',
+    \`daily_transfer_limit_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '50000.00000000',
+    \`telegram_channel_url\` VARCHAR(512) NOT NULL DEFAULT 'https://t.me/gcoin_official',
+    \`support_url\` VARCHAR(512) NOT NULL DEFAULT 'https://t.me/gcoin_support',
+    \`payment_methods_json\` TEXT NOT NULL,
+    \`announcements_json\` TEXT NOT NULL,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 3. Coins & Wallets & Treasuries
-  `CREATE TABLE IF NOT EXISTS "coins" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "internal_coin_id" text NOT NULL UNIQUE,
-    "symbol" text NOT NULL UNIQUE,
-    "name" text NOT NULL,
-    "description" text DEFAULT '',
-    "logo_url" text,
-    "creator_user_id" integer REFERENCES "users"("id"),
-    "total_supply" numeric(30, 8) NOT NULL,
-    "circulating_supply" numeric(30, 8) NOT NULL,
-    "burned_amount" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "creator_allocation_amount" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "creator_allocation_distributed" boolean DEFAULT false NOT NULL,
-    "creator_allocation_tx_id" text,
-    "creator_allocated_at" timestamp,
-    "price_gco" numeric(24, 8) DEFAULT '1.00000000' NOT NULL,
-    "is_native" boolean DEFAULT false NOT NULL,
-    "is_verified" boolean DEFAULT false NOT NULL,
-    "is_featured" boolean DEFAULT false NOT NULL,
-    "trading_suspended" boolean DEFAULT false NOT NULL,
-    "telegram_url" text,
-    "twitter_url" text,
-    "website_url" text,
-    "social_links_json" text,
-    "initial_liquidity_gco" numeric(24, 8) DEFAULT '0.00000000' NOT NULL,
-    "initial_liquidity_coin" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "fingerprint_hash" text NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`coins\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`internal_coin_id\` VARCHAR(191) NOT NULL UNIQUE,
+    \`symbol\` VARCHAR(64) NOT NULL UNIQUE,
+    \`name\` VARCHAR(255) NOT NULL,
+    \`description\` TEXT,
+    \`logo_url\` TEXT,
+    \`creator_user_id\` INT,
+    \`total_supply\` DECIMAL(30, 8) NOT NULL,
+    \`circulating_supply\` DECIMAL(30, 8) NOT NULL,
+    \`burned_amount\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`creator_allocation_amount\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`creator_allocation_distributed\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`creator_allocation_tx_id\` VARCHAR(191),
+    \`creator_allocated_at\` DATETIME NULL DEFAULT NULL,
+    \`price_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '1.00000000',
+    \`is_native\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`is_verified\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`is_featured\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`trading_suspended\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`telegram_url\` TEXT,
+    \`twitter_url\` TEXT,
+    \`website_url\` TEXT,
+    \`social_links_json\` TEXT,
+    \`initial_liquidity_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '0.00000000',
+    \`initial_liquidity_coin\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`fingerprint_hash\` VARCHAR(191) NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_coins_creator\` FOREIGN KEY (\`creator_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `ALTER TABLE "coins" ADD COLUMN IF NOT EXISTS "is_verified" boolean DEFAULT false NOT NULL;`,
+  `CREATE TABLE IF NOT EXISTS \`wallets\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`available_balance\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`reserved_balance\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`frozen_balance\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`total_cost_basis_gco\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY \`wallets_user_coin_idx\` (\`user_id\`, \`coin_id\`),
+    CONSTRAINT \`fk_wallets_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_wallets_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "wallets" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "available_balance" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "reserved_balance" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "frozen_balance" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "total_cost_basis_gco" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS "wallets_user_coin_idx" ON "wallets" ("user_id", "coin_id");`,
-
-  `CREATE TABLE IF NOT EXISTS "treasuries" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "treasury_code" text NOT NULL UNIQUE,
-    "name" text NOT NULL,
-    "treasury_type" text NOT NULL,
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "balance_coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "owner_user_id" integer REFERENCES "users"("id"),
-    "project_id" integer,
-    "available_balance" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "reserved_balance" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "total_revenue" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "total_expense" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "monthly_budget" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "financial_goal" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "target_date" text,
-    "note" text DEFAULT '',
-    "is_shared" boolean DEFAULT false NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`treasuries\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`treasury_code\` VARCHAR(191) NOT NULL UNIQUE,
+    \`name\` VARCHAR(255) NOT NULL,
+    \`treasury_type\` VARCHAR(64) NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`balance_coin_id\` INT NOT NULL,
+    \`owner_user_id\` INT,
+    \`project_id\` INT,
+    \`available_balance\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`reserved_balance\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`total_revenue\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`total_expense\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`monthly_budget\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`financial_goal\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`target_date\` VARCHAR(64),
+    \`note\` TEXT,
+    \`is_shared\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_treasuries_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_treasuries_balance_coin\` FOREIGN KEY (\`balance_coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_treasuries_owner\` FOREIGN KEY (\`owner_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 4. Ledger
-  `CREATE TABLE IF NOT EXISTS "ledger_transactions" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "tx_ref" text NOT NULL UNIQUE,
-    "idempotency_key" text UNIQUE,
-    "tx_type" text NOT NULL,
-    "status" text DEFAULT 'committed' NOT NULL,
-    "initiator_user_id" integer REFERENCES "users"("id"),
-    "coin_id" integer REFERENCES "coins"("id"),
-    "reference_type" text,
-    "reference_id" text,
-    "description" text NOT NULL,
-    "fee_total_gco" numeric(24, 8) DEFAULT '0.00000000' NOT NULL,
-    "platform_share_gco" numeric(24, 8) DEFAULT '0.00000000' NOT NULL,
-    "creator_share_gco" numeric(24, 8) DEFAULT '0.00000000' NOT NULL,
-    "reverses_tx_id" integer,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`ledger_transactions\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`tx_ref\` VARCHAR(191) NOT NULL UNIQUE,
+    \`idempotency_key\` VARCHAR(191) UNIQUE,
+    \`tx_type\` VARCHAR(64) NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'committed',
+    \`initiator_user_id\` INT,
+    \`coin_id\` INT,
+    \`reference_type\` VARCHAR(128),
+    \`reference_id\` VARCHAR(191),
+    \`description\` TEXT NOT NULL,
+    \`fee_total_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '0.00000000',
+    \`platform_share_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '0.00000000',
+    \`creator_share_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '0.00000000',
+    \`reverses_tx_id\` INT,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_ledger_tx_initiator\` FOREIGN KEY (\`initiator_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_ledger_tx_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "ledger_entries" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "transaction_id" integer NOT NULL REFERENCES "ledger_transactions"("id"),
-    "account_type" text NOT NULL,
-    "wallet_id" integer REFERENCES "wallets"("id"),
-    "treasury_id" integer REFERENCES "treasuries"("id"),
-    "bucket" text DEFAULT 'available' NOT NULL,
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "direction" text NOT NULL,
-    "amount" numeric(30, 8) NOT NULL,
-    "balance_before" numeric(30, 8) NOT NULL,
-    "balance_after" numeric(30, 8) NOT NULL,
-    "source_label" text,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`ledger_entries\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`transaction_id\` INT NOT NULL,
+    \`account_type\` VARCHAR(64) NOT NULL,
+    \`wallet_id\` INT,
+    \`treasury_id\` INT,
+    \`bucket\` VARCHAR(64) NOT NULL DEFAULT 'available',
+    \`coin_id\` INT NOT NULL,
+    \`direction\` VARCHAR(32) NOT NULL,
+    \`amount\` DECIMAL(30, 8) NOT NULL,
+    \`balance_before\` DECIMAL(30, 8) NOT NULL,
+    \`balance_after\` DECIMAL(30, 8) NOT NULL,
+    \`source_label\` VARCHAR(255),
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_ledger_entries_tx\` FOREIGN KEY (\`transaction_id\`) REFERENCES \`ledger_transactions\`(\`id\`),
+    CONSTRAINT \`fk_ledger_entries_wallet\` FOREIGN KEY (\`wallet_id\`) REFERENCES \`wallets\`(\`id\`),
+    CONSTRAINT \`fk_ledger_entries_treasury\` FOREIGN KEY (\`treasury_id\`) REFERENCES \`treasuries\`(\`id\`),
+    CONSTRAINT \`fk_ledger_entries_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 5. Notifications
-  `CREATE TABLE IF NOT EXISTS "notifications" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer REFERENCES "users"("id"),
-    "target_role" text DEFAULT 'user' NOT NULL,
-    "category" text NOT NULL,
-    "title" text NOT NULL,
-    "body" text NOT NULL,
-    "metadata_json" text,
-    "is_read" boolean DEFAULT false NOT NULL,
-    "is_hidden" boolean DEFAULT false NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`notifications\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT,
+    \`target_role\` VARCHAR(64) NOT NULL DEFAULT 'user',
+    \`category\` VARCHAR(64) NOT NULL,
+    \`title\` VARCHAR(255) NOT NULL,
+    \`body\` TEXT NOT NULL,
+    \`metadata_json\` TEXT,
+    \`is_read\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`is_hidden\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_notifications_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 6. Exchange Pro
-  `CREATE TABLE IF NOT EXISTS "exchange_orders" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "order_ref" text NOT NULL UNIQUE,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "base_coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "quote_coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "side" text NOT NULL,
-    "order_type" text NOT NULL,
-    "price" numeric(24, 8) NOT NULL,
-    "stop_price" numeric(24, 8),
-    "take_profit_price" numeric(24, 8),
-    "quantity" numeric(30, 8) NOT NULL,
-    "filled_quantity" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "remaining_quantity" numeric(30, 8) NOT NULL,
-    "reserved_amount" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "status" text DEFAULT 'open' NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`exchange_orders\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`order_ref\` VARCHAR(191) NOT NULL UNIQUE,
+    \`user_id\` INT NOT NULL,
+    \`base_coin_id\` INT NOT NULL,
+    \`quote_coin_id\` INT NOT NULL,
+    \`side\` VARCHAR(32) NOT NULL,
+    \`order_type\` VARCHAR(64) NOT NULL,
+    \`price\` DECIMAL(24, 8) NOT NULL,
+    \`stop_price\` DECIMAL(24, 8),
+    \`take_profit_price\` DECIMAL(24, 8),
+    \`quantity\` DECIMAL(30, 8) NOT NULL,
+    \`filled_quantity\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`remaining_quantity\` DECIMAL(30, 8) NOT NULL,
+    \`reserved_amount\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'open',
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_exchange_orders_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_exchange_orders_base\` FOREIGN KEY (\`base_coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_exchange_orders_quote\` FOREIGN KEY (\`quote_coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "trades" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "trade_ref" text NOT NULL UNIQUE,
-    "base_coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "quote_coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "buy_order_id" integer NOT NULL REFERENCES "exchange_orders"("id"),
-    "sell_order_id" integer NOT NULL REFERENCES "exchange_orders"("id"),
-    "buyer_id" integer NOT NULL REFERENCES "users"("id"),
-    "seller_id" integer NOT NULL REFERENCES "users"("id"),
-    "price" numeric(24, 8) NOT NULL,
-    "quantity" numeric(30, 8) NOT NULL,
-    "total_gco" numeric(30, 8) NOT NULL,
-    "fee_gco" numeric(24, 8) NOT NULL,
-    "ledger_tx_id" integer REFERENCES "ledger_transactions"("id"),
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`trades\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`trade_ref\` VARCHAR(191) NOT NULL UNIQUE,
+    \`base_coin_id\` INT NOT NULL,
+    \`quote_coin_id\` INT NOT NULL,
+    \`buy_order_id\` INT NOT NULL,
+    \`sell_order_id\` INT NOT NULL,
+    \`buyer_id\` INT NOT NULL,
+    \`seller_id\` INT NOT NULL,
+    \`price\` DECIMAL(24, 8) NOT NULL,
+    \`quantity\` DECIMAL(30, 8) NOT NULL,
+    \`total_gco\` DECIMAL(30, 8) NOT NULL,
+    \`fee_gco\` DECIMAL(24, 8) NOT NULL,
+    \`ledger_tx_id\` INT,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_trades_base\` FOREIGN KEY (\`base_coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_trades_quote\` FOREIGN KEY (\`quote_coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_trades_buy_order\` FOREIGN KEY (\`buy_order_id\`) REFERENCES \`exchange_orders\`(\`id\`),
+    CONSTRAINT \`fk_trades_sell_order\` FOREIGN KEY (\`sell_order_id\`) REFERENCES \`exchange_orders\`(\`id\`),
+    CONSTRAINT \`fk_trades_buyer\` FOREIGN KEY (\`buyer_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_trades_seller\` FOREIGN KEY (\`seller_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_trades_ledger\` FOREIGN KEY (\`ledger_tx_id\`) REFERENCES \`ledger_transactions\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 7. Liquidity & ICO
-  `CREATE TABLE IF NOT EXISTS "liquidity_pools" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "coin_id" integer NOT NULL UNIQUE REFERENCES "coins"("id"),
-    "quote_coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "reserve_coin" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "reserve_gco" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "total_lp_shares" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`liquidity_pools\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`coin_id\` INT NOT NULL UNIQUE,
+    \`quote_coin_id\` INT NOT NULL,
+    \`reserve_coin\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`reserve_gco\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`total_lp_shares\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_liq_pools_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_liq_pools_quote\` FOREIGN KEY (\`quote_coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "liquidity_positions" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "pool_id" integer NOT NULL REFERENCES "liquidity_pools"("id"),
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "lp_shares" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "deposited_coin" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "deposited_gco" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS "liq_pos_pool_user_idx" ON "liquidity_positions" ("pool_id", "user_id");`,
+  `CREATE TABLE IF NOT EXISTS \`liquidity_positions\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`pool_id\` INT NOT NULL,
+    \`user_id\` INT NOT NULL,
+    \`lp_shares\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`deposited_coin\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`deposited_gco\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY \`liq_pos_pool_user_idx\` (\`pool_id\`, \`user_id\`),
+    CONSTRAINT \`fk_liq_pos_pool\` FOREIGN KEY (\`pool_id\`) REFERENCES \`liquidity_pools\`(\`id\`),
+    CONSTRAINT \`fk_liq_pos_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "ico_campaigns" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "creator_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "title" text NOT NULL,
-    "description" text DEFAULT '',
-    "price_gco" numeric(24, 8) NOT NULL,
-    "target_supply" numeric(30, 8) NOT NULL,
-    "sold_amount" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "min_contribution_gco" numeric(24, 8) DEFAULT '1.00000000' NOT NULL,
-    "max_contribution_gco" numeric(24, 8) DEFAULT '10000.00000000' NOT NULL,
-    "soft_cap_gco" numeric(24, 8) NOT NULL,
-    "hard_cap_gco" numeric(24, 8) NOT NULL,
-    "raised_gco" numeric(24, 8) DEFAULT '0.00000000' NOT NULL,
-    "status" text DEFAULT 'active' NOT NULL,
-    "starts_at" timestamp DEFAULT now() NOT NULL,
-    "ends_at" timestamp NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`ico_campaigns\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`coin_id\` INT NOT NULL,
+    \`creator_user_id\` INT NOT NULL,
+    \`title\` VARCHAR(255) NOT NULL,
+    \`description\` TEXT,
+    \`price_gco\` DECIMAL(24, 8) NOT NULL,
+    \`target_supply\` DECIMAL(30, 8) NOT NULL,
+    \`sold_amount\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`min_contribution_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '1.00000000',
+    \`max_contribution_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '10000.00000000',
+    \`soft_cap_gco\` DECIMAL(24, 8) NOT NULL,
+    \`hard_cap_gco\` DECIMAL(24, 8) NOT NULL,
+    \`raised_gco\` DECIMAL(24, 8) NOT NULL DEFAULT '0.00000000',
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'active',
+    \`starts_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`ends_at\` DATETIME NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_ico_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_ico_creator\` FOREIGN KEY (\`creator_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "ico_contributions" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "campaign_id" integer NOT NULL REFERENCES "ico_campaigns"("id"),
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "amount_gco" numeric(24, 8) NOT NULL,
-    "allocated_coin" numeric(30, 8) NOT NULL,
-    "status" text DEFAULT 'frozen' NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`ico_contributions\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`campaign_id\` INT NOT NULL,
+    \`user_id\` INT NOT NULL,
+    \`amount_gco\` DECIMAL(24, 8) NOT NULL,
+    \`allocated_coin\` DECIMAL(30, 8) NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'frozen',
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_ico_contrib_campaign\` FOREIGN KEY (\`campaign_id\`) REFERENCES \`ico_campaigns\`(\`id\`),
+    CONSTRAINT \`fk_ico_contrib_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 8. Deposits & Withdrawals
-  `CREATE TABLE IF NOT EXISTS "deposits_withdrawals" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "request_ref" text NOT NULL UNIQUE,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "type" text NOT NULL,
-    "amount" numeric(30, 8) NOT NULL,
-    "payment_method" text NOT NULL,
-    "payment_details" text NOT NULL,
-    "proof_reference" text,
-    "status" text DEFAULT 'pending' NOT NULL,
-    "reviewed_by_user_id" integer REFERENCES "users"("id"),
-    "review_note" text,
-    "ledger_tx_id" integer REFERENCES "ledger_transactions"("id"),
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`deposits_withdrawals\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`request_ref\` VARCHAR(191) NOT NULL UNIQUE,
+    \`user_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`type\` VARCHAR(64) NOT NULL,
+    \`amount\` DECIMAL(30, 8) NOT NULL,
+    \`payment_method\` VARCHAR(191) NOT NULL,
+    \`payment_details\` TEXT NOT NULL,
+    \`proof_reference\` TEXT,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'pending',
+    \`reviewed_by_user_id\` INT,
+    \`review_note\` TEXT,
+    \`ledger_tx_id\` INT,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_dep_wd_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_dep_wd_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_dep_wd_reviewer\` FOREIGN KEY (\`reviewed_by_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_dep_wd_ledger\` FOREIGN KEY (\`ledger_tx_id\`) REFERENCES \`ledger_transactions\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 9. P2P & OTC
-  `CREATE TABLE IF NOT EXISTS "p2p_ads" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "side" text NOT NULL,
-    "ad_type" text DEFAULT 'p2p' NOT NULL,
-    "price_usd" numeric(24, 8) NOT NULL,
-    "min_amount" numeric(30, 8) NOT NULL,
-    "max_amount" numeric(30, 8) NOT NULL,
-    "available_amount" numeric(30, 8) NOT NULL,
-    "payment_methods_json" text NOT NULL,
-    "terms" text DEFAULT '',
-    "is_active" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`p2p_ads\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`side\` VARCHAR(32) NOT NULL,
+    \`ad_type\` VARCHAR(32) NOT NULL DEFAULT 'p2p',
+    \`price_usd\` DECIMAL(24, 8) NOT NULL,
+    \`min_amount\` DECIMAL(30, 8) NOT NULL,
+    \`max_amount\` DECIMAL(30, 8) NOT NULL,
+    \`available_amount\` DECIMAL(30, 8) NOT NULL,
+    \`payment_methods_json\` TEXT NOT NULL,
+    \`terms\` TEXT,
+    \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_p2p_ads_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_p2p_ads_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "p2p_trades" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "trade_ref" text NOT NULL UNIQUE,
-    "ad_id" integer NOT NULL REFERENCES "p2p_ads"("id"),
-    "buyer_id" integer NOT NULL REFERENCES "users"("id"),
-    "seller_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "amount" numeric(30, 8) NOT NULL,
-    "price_usd" numeric(24, 8) NOT NULL,
-    "total_usd" numeric(30, 8) NOT NULL,
-    "payment_method" text NOT NULL,
-    "proof_note" text,
-    "escrow_amount" numeric(30, 8) NOT NULL,
-    "status" text DEFAULT 'pending_payment' NOT NULL,
-    "dispute_reason" text,
-    "resolved_by_admin_id" integer REFERENCES "users"("id"),
-    "rating" integer,
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`p2p_trades\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`trade_ref\` VARCHAR(191) NOT NULL UNIQUE,
+    \`ad_id\` INT NOT NULL,
+    \`buyer_id\` INT NOT NULL,
+    \`seller_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`amount\` DECIMAL(30, 8) NOT NULL,
+    \`price_usd\` DECIMAL(24, 8) NOT NULL,
+    \`total_usd\` DECIMAL(30, 8) NOT NULL,
+    \`payment_method\` VARCHAR(191) NOT NULL,
+    \`proof_note\` TEXT,
+    \`escrow_amount\` DECIMAL(30, 8) NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'pending_payment',
+    \`dispute_reason\` TEXT,
+    \`resolved_by_admin_id\` INT,
+    \`rating\` INT,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_p2p_trades_ad\` FOREIGN KEY (\`ad_id\`) REFERENCES \`p2p_ads\`(\`id\`),
+    CONSTRAINT \`fk_p2p_trades_buyer\` FOREIGN KEY (\`buyer_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_p2p_trades_seller\` FOREIGN KEY (\`seller_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_p2p_trades_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_p2p_trades_admin\` FOREIGN KEY (\`resolved_by_admin_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "p2p_messages" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "p2p_trade_id" integer NOT NULL REFERENCES "p2p_trades"("id"),
-    "sender_id" integer NOT NULL REFERENCES "users"("id"),
-    "message" text NOT NULL,
-    "is_system" boolean DEFAULT false NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`p2p_messages\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`p2p_trade_id\` INT NOT NULL,
+    \`sender_id\` INT NOT NULL,
+    \`message\` TEXT NOT NULL,
+    \`is_system\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_p2p_msg_trade\` FOREIGN KEY (\`p2p_trade_id\`) REFERENCES \`p2p_trades\`(\`id\`),
+    CONSTRAINT \`fk_p2p_msg_sender\` FOREIGN KEY (\`sender_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 10. Earn & Tasks
-  `CREATE TABLE IF NOT EXISTS "earn_products" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "title" text NOT NULL,
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "reward_coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "type" text NOT NULL,
-    "duration_days" integer DEFAULT 0 NOT NULL,
-    "apr_pct" numeric(10, 4) NOT NULL,
-    "reward_source_treasury_id" integer REFERENCES "treasuries"("id"),
-    "reward_budget_remaining" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "min_amount" numeric(30, 8) DEFAULT '1.00000000' NOT NULL,
-    "is_active" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`earn_products\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`title\` VARCHAR(255) NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`reward_coin_id\` INT NOT NULL,
+    \`type\` VARCHAR(64) NOT NULL,
+    \`duration_days\` INT NOT NULL DEFAULT 0,
+    \`apr_pct\` DECIMAL(10, 4) NOT NULL,
+    \`reward_source_treasury_id\` INT,
+    \`reward_budget_remaining\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`min_amount\` DECIMAL(30, 8) NOT NULL DEFAULT '1.00000000',
+    \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_earn_prod_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_earn_prod_reward\` FOREIGN KEY (\`reward_coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_earn_prod_treasury\` FOREIGN KEY (\`reward_source_treasury_id\`) REFERENCES \`treasuries\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "earn_subscriptions" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "product_id" integer NOT NULL REFERENCES "earn_products"("id"),
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "amount" numeric(30, 8) NOT NULL,
-    "earned_reward" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "status" text DEFAULT 'active' NOT NULL,
-    "matures_at" timestamp,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`earn_subscriptions\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`product_id\` INT NOT NULL,
+    \`user_id\` INT NOT NULL,
+    \`amount\` DECIMAL(30, 8) NOT NULL,
+    \`earned_reward\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'active',
+    \`matures_at\` DATETIME NULL DEFAULT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_earn_sub_prod\` FOREIGN KEY (\`product_id\`) REFERENCES \`earn_products\`(\`id\`),
+    CONSTRAINT \`fk_earn_sub_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "user_tasks" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "task_code" text NOT NULL,
-    "period_key" text NOT NULL,
-    "points_awarded" integer DEFAULT 0 NOT NULL,
-    "gco_rewarded" numeric(24, 8) DEFAULT '0.00000000' NOT NULL,
-    "completed_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`user_tasks\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`task_code\` VARCHAR(128) NOT NULL,
+    \`period_key\` VARCHAR(64) NOT NULL,
+    \`points_awarded\` INT NOT NULL DEFAULT 0,
+    \`gco_rewarded\` DECIMAL(24, 8) NOT NULL DEFAULT '0.00000000',
+    \`completed_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_user_tasks_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 11. Projects & Scheduled Transfers
-  `CREATE TABLE IF NOT EXISTS "projects" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "slug" text NOT NULL UNIQUE,
-    "name" text NOT NULL,
-    "description" text NOT NULL,
-    "category" text NOT NULL,
-    "owner_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "treasury_id" integer REFERENCES "treasuries"("id"),
-    "funding_goal_gco" numeric(30, 8) NOT NULL,
-    "raised_gco" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "equity_offered_pct" numeric(10, 4) DEFAULT '10.0000' NOT NULL,
-    "realized_profit_gco" numeric(30, 8) DEFAULT '0.00000000' NOT NULL,
-    "status" text DEFAULT 'active' NOT NULL,
-    "cover_image" text,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`projects\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`slug\` VARCHAR(191) NOT NULL UNIQUE,
+    \`name\` VARCHAR(255) NOT NULL,
+    \`description\` TEXT NOT NULL,
+    \`category\` VARCHAR(128) NOT NULL,
+    \`owner_user_id\` INT NOT NULL,
+    \`treasury_id\` INT,
+    \`funding_goal_gco\` DECIMAL(30, 8) NOT NULL,
+    \`raised_gco\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`equity_offered_pct\` DECIMAL(10, 4) NOT NULL DEFAULT '10.0000',
+    \`realized_profit_gco\` DECIMAL(30, 8) NOT NULL DEFAULT '0.00000000',
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'active',
+    \`cover_image\` TEXT,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_projects_owner\` FOREIGN KEY (\`owner_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_projects_treasury\` FOREIGN KEY (\`treasury_id\`) REFERENCES \`treasuries\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "project_members" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "project_id" integer NOT NULL REFERENCES "projects"("id"),
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "role" text DEFAULT 'member' NOT NULL,
-    "can_approve_expense" boolean DEFAULT false NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`project_members\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`project_id\` INT NOT NULL,
+    \`user_id\` INT NOT NULL,
+    \`role\` VARCHAR(64) NOT NULL DEFAULT 'member',
+    \`can_approve_expense\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_proj_members_proj\` FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`),
+    CONSTRAINT \`fk_proj_members_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "project_contributions" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "project_id" integer NOT NULL REFERENCES "projects"("id"),
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "amount_gco" numeric(30, 8) NOT NULL,
-    "share_pct" numeric(10, 4) NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`project_contributions\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`project_id\` INT NOT NULL,
+    \`user_id\` INT NOT NULL,
+    \`amount_gco\` DECIMAL(30, 8) NOT NULL,
+    \`share_pct\` DECIMAL(10, 4) NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_proj_contrib_proj\` FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`),
+    CONSTRAINT \`fk_proj_contrib_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "treasury_approvals" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "treasury_id" integer NOT NULL REFERENCES "treasuries"("id"),
-    "requested_by_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "recipient_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "amount" numeric(30, 8) NOT NULL,
-    "purpose" text NOT NULL,
-    "status" text DEFAULT 'pending' NOT NULL,
-    "approved_by_user_id" integer REFERENCES "users"("id"),
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`treasury_approvals\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`treasury_id\` INT NOT NULL,
+    \`requested_by_user_id\` INT NOT NULL,
+    \`recipient_user_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`amount\` DECIMAL(30, 8) NOT NULL,
+    \`purpose\` TEXT NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'pending',
+    \`approved_by_user_id\` INT,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_tr_app_treasury\` FOREIGN KEY (\`treasury_id\`) REFERENCES \`treasuries\`(\`id\`),
+    CONSTRAINT \`fk_tr_app_req\` FOREIGN KEY (\`requested_by_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_tr_app_recip\` FOREIGN KEY (\`recipient_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_tr_app_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`),
+    CONSTRAINT \`fk_tr_app_approver\` FOREIGN KEY (\`approved_by_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "scheduled_transfers" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "treasury_id" integer REFERENCES "treasuries"("id"),
-    "recipient_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "amount" numeric(30, 8) NOT NULL,
-    "interval_days" integer DEFAULT 30 NOT NULL,
-    "note" text DEFAULT '',
-    "next_run_at" timestamp NOT NULL,
-    "is_active" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`scheduled_transfers\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`treasury_id\` INT,
+    \`recipient_user_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`amount\` DECIMAL(30, 8) NOT NULL,
+    \`interval_days\` INT NOT NULL DEFAULT 30,
+    \`note\` TEXT,
+    \`next_run_at\` DATETIME NOT NULL,
+    \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_sched_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_sched_treasury\` FOREIGN KEY (\`treasury_id\`) REFERENCES \`treasuries\`(\`id\`),
+    CONSTRAINT \`fk_sched_recip\` FOREIGN KEY (\`recipient_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_sched_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 12. Community
-  `CREATE TABLE IF NOT EXISTS "community_posts" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "group_id" integer,
-    "content" text NOT NULL,
-    "coin_tag" text,
-    "likes_count" integer DEFAULT 0 NOT NULL,
-    "comments_count" integer DEFAULT 0 NOT NULL,
-    "is_hidden" boolean DEFAULT false NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`community_posts\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`group_id\` INT,
+    \`content\` TEXT NOT NULL,
+    \`coin_tag\` VARCHAR(64),
+    \`likes_count\` INT NOT NULL DEFAULT 0,
+    \`comments_count\` INT NOT NULL DEFAULT 0,
+    \`is_hidden\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_comm_posts_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "community_comments" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "post_id" integer NOT NULL REFERENCES "community_posts"("id"),
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "content" text NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`community_comments\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`post_id\` INT NOT NULL,
+    \`user_id\` INT NOT NULL,
+    \`content\` TEXT NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_comm_comments_post\` FOREIGN KEY (\`post_id\`) REFERENCES \`community_posts\`(\`id\`),
+    CONSTRAINT \`fk_comm_comments_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "community_likes" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "post_id" integer NOT NULL REFERENCES "community_posts"("id"),
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS "comm_like_post_user_idx" ON "community_likes" ("post_id", "user_id");`,
+  `CREATE TABLE IF NOT EXISTS \`community_likes\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`post_id\` INT NOT NULL,
+    \`user_id\` INT NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY \`comm_like_post_user_idx\` (\`post_id\`, \`user_id\`),
+    CONSTRAINT \`fk_comm_likes_post\` FOREIGN KEY (\`post_id\`) REFERENCES \`community_posts\`(\`id\`),
+    CONSTRAINT \`fk_comm_likes_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "community_follows" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "follower_id" integer NOT NULL REFERENCES "users"("id"),
-    "following_id" integer NOT NULL REFERENCES "users"("id"),
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS "comm_follow_pair_idx" ON "community_follows" ("follower_id", "following_id");`,
+  `CREATE TABLE IF NOT EXISTS \`community_follows\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`follower_id\` INT NOT NULL,
+    \`following_id\` INT NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY \`comm_follow_pair_idx\` (\`follower_id\`, \`following_id\`),
+    CONSTRAINT \`fk_comm_follows_follower\` FOREIGN KEY (\`follower_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_comm_follows_following\` FOREIGN KEY (\`following_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "community_groups" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "name" text NOT NULL,
-    "description" text NOT NULL,
-    "owner_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "members_count" integer DEFAULT 1 NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`community_groups\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`name\` VARCHAR(255) NOT NULL,
+    \`description\` TEXT NOT NULL,
+    \`owner_user_id\` INT NOT NULL,
+    \`members_count\` INT NOT NULL DEFAULT 1,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_comm_groups_owner\` FOREIGN KEY (\`owner_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "direct_messages" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "sender_id" integer NOT NULL REFERENCES "users"("id"),
-    "receiver_id" integer NOT NULL REFERENCES "users"("id"),
-    "message" text NOT NULL,
-    "is_read" boolean DEFAULT false NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`direct_messages\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`sender_id\` INT NOT NULL,
+    \`receiver_id\` INT NOT NULL,
+    \`message\` TEXT NOT NULL,
+    \`is_read\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_dm_sender\` FOREIGN KEY (\`sender_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_dm_receiver\` FOREIGN KEY (\`receiver_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "content_reports" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "reporter_id" integer NOT NULL REFERENCES "users"("id"),
-    "target_type" text NOT NULL,
-    "target_id" integer NOT NULL,
-    "reason" text NOT NULL,
-    "status" text DEFAULT 'open' NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`content_reports\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`reporter_id\` INT NOT NULL,
+    \`target_type\` VARCHAR(64) NOT NULL,
+    \`target_id\` INT NOT NULL,
+    \`reason\` TEXT NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'open',
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_reports_reporter\` FOREIGN KEY (\`reporter_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 13. Mini-Apps & Developer Portal
-  `CREATE TABLE IF NOT EXISTS "mini_apps" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "developer_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "name" text NOT NULL,
-    "description" text NOT NULL,
-    "category" text NOT NULL,
-    "permissions_json" text DEFAULT '["read:balance"]' NOT NULL,
-    "endpoint_url" text NOT NULL,
-    "status" text DEFAULT 'pending' NOT NULL,
-    "rating_sum" integer DEFAULT 0 NOT NULL,
-    "rating_count" integer DEFAULT 0 NOT NULL,
-    "install_count" integer DEFAULT 0 NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`mini_apps\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`developer_user_id\` INT NOT NULL,
+    \`name\` VARCHAR(255) NOT NULL,
+    \`description\` TEXT NOT NULL,
+    \`category\` VARCHAR(128) NOT NULL,
+    \`permissions_json\` TEXT NOT NULL,
+    \`endpoint_url\` TEXT NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'pending',
+    \`rating_sum\` INT NOT NULL DEFAULT 0,
+    \`rating_count\` INT NOT NULL DEFAULT 0,
+    \`install_count\` INT NOT NULL DEFAULT 0,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_mini_apps_dev\` FOREIGN KEY (\`developer_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "developer_api_keys" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "name" text NOT NULL,
-    "key_prefix" text NOT NULL,
-    "key_hash" text NOT NULL UNIQUE,
-    "permissions" text DEFAULT 'read' NOT NULL,
-    "rate_limit_per_min" integer DEFAULT 60 NOT NULL,
-    "is_sandbox" boolean DEFAULT false NOT NULL,
-    "is_active" boolean DEFAULT true NOT NULL,
-    "last_used_at" timestamp,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`developer_api_keys\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`name\` VARCHAR(255) NOT NULL,
+    \`key_prefix\` VARCHAR(64) NOT NULL,
+    \`key_hash\` VARCHAR(191) NOT NULL UNIQUE,
+    \`permissions\` VARCHAR(64) NOT NULL DEFAULT 'read',
+    \`rate_limit_per_min\` INT NOT NULL DEFAULT 60,
+    \`is_sandbox\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+    \`last_used_at\` DATETIME NULL DEFAULT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_dev_keys_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "developer_webhooks" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "url" text NOT NULL,
-    "events_json" text NOT NULL,
-    "secret_hash" text NOT NULL,
-    "is_active" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`developer_webhooks\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`url\` TEXT NOT NULL,
+    \`events_json\` TEXT NOT NULL,
+    \`secret_hash\` VARCHAR(191) NOT NULL,
+    \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_dev_webhooks_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "api_usage_logs" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "api_key_id" integer NOT NULL REFERENCES "developer_api_keys"("id"),
-    "endpoint" text NOT NULL,
-    "method" text NOT NULL,
-    "status_code" integer NOT NULL,
-    "latency_ms" integer NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`api_usage_logs\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`api_key_id\` INT NOT NULL,
+    \`endpoint\` VARCHAR(255) NOT NULL,
+    \`method\` VARCHAR(16) NOT NULL,
+    \`status_code\` INT NOT NULL,
+    \`latency_ms\` INT NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_api_usage_key\` FOREIGN KEY (\`api_key_id\`) REFERENCES \`developer_api_keys\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 14. Support & Audit Logs
-  `CREATE TABLE IF NOT EXISTS "support_tickets" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "ticket_ref" text NOT NULL UNIQUE,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "subject" text NOT NULL,
-    "category" text NOT NULL,
-    "priority" text DEFAULT 'normal' NOT NULL,
-    "status" text DEFAULT 'open' NOT NULL,
-    "assigned_admin_id" integer REFERENCES "users"("id"),
-    "created_at" timestamp DEFAULT now() NOT NULL,
-    "updated_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`support_tickets\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`ticket_ref\` VARCHAR(191) NOT NULL UNIQUE,
+    \`user_id\` INT NOT NULL,
+    \`subject\` VARCHAR(255) NOT NULL,
+    \`category\` VARCHAR(128) NOT NULL,
+    \`priority\` VARCHAR(64) NOT NULL DEFAULT 'normal',
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'open',
+    \`assigned_admin_id\` INT,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_tickets_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_tickets_admin\` FOREIGN KEY (\`assigned_admin_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "ticket_messages" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "ticket_id" integer NOT NULL REFERENCES "support_tickets"("id"),
-    "sender_id" integer NOT NULL REFERENCES "users"("id"),
-    "is_staff" boolean DEFAULT false NOT NULL,
-    "message" text NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`ticket_messages\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`ticket_id\` INT NOT NULL,
+    \`sender_id\` INT NOT NULL,
+    \`is_staff\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`message\` TEXT NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_ticket_msg_ticket\` FOREIGN KEY (\`ticket_id\`) REFERENCES \`support_tickets\`(\`id\`),
+    CONSTRAINT \`fk_ticket_msg_sender\` FOREIGN KEY (\`sender_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "audit_logs" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "actor_user_id" integer REFERENCES "users"("id"),
-    "action" text NOT NULL,
-    "target_type" text NOT NULL,
-    "target_id" text NOT NULL,
-    "details_json" text,
-    "ip_address" text,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`audit_logs\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`actor_user_id\` INT,
+    \`action\` VARCHAR(191) NOT NULL,
+    \`target_type\` VARCHAR(128) NOT NULL,
+    \`target_id\` VARCHAR(191) NOT NULL,
+    \`details_json\` TEXT,
+    \`ip_address\` VARCHAR(128),
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_audit_actor\` FOREIGN KEY (\`actor_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
   // 15. Merchant Pay, Personal Budget, Price Alerts, Watchlists & Learn Center
-  `CREATE TABLE IF NOT EXISTS "merchant_payment_requests" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "request_code" text NOT NULL UNIQUE,
-    "merchant_user_id" integer NOT NULL REFERENCES "users"("id"),
-    "amount_gco" numeric(24, 8) NOT NULL,
-    "description" text NOT NULL,
-    "status" text DEFAULT 'open' NOT NULL,
-    "payer_user_id" integer REFERENCES "users"("id"),
-    "ledger_tx_id" integer REFERENCES "ledger_transactions"("id"),
-    "paid_at" timestamp,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`merchant_payment_requests\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`request_code\` VARCHAR(191) NOT NULL UNIQUE,
+    \`merchant_user_id\` INT NOT NULL,
+    \`amount_gco\` DECIMAL(24, 8) NOT NULL,
+    \`description\` TEXT NOT NULL,
+    \`status\` VARCHAR(64) NOT NULL DEFAULT 'open',
+    \`payer_user_id\` INT,
+    \`ledger_tx_id\` INT,
+    \`paid_at\` DATETIME NULL DEFAULT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_merchant_req_merchant\` FOREIGN KEY (\`merchant_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_merchant_req_payer\` FOREIGN KEY (\`payer_user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_merchant_req_ledger\` FOREIGN KEY (\`ledger_tx_id\`) REFERENCES \`ledger_transactions\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "budget_entries" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "type" text NOT NULL,
-    "category" text NOT NULL,
-    "amount_gco" numeric(24, 8) NOT NULL,
-    "note" text DEFAULT '',
-    "month_key" text NOT NULL,
-    "entry_date" text NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`budget_entries\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`type\` VARCHAR(32) NOT NULL,
+    \`category\` VARCHAR(128) NOT NULL,
+    \`amount_gco\` DECIMAL(24, 8) NOT NULL,
+    \`note\` TEXT,
+    \`month_key\` VARCHAR(16) NOT NULL,
+    \`entry_date\` VARCHAR(16) NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_budget_entries_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "budget_limits" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "category" text NOT NULL,
-    "limit_gco" numeric(24, 8) NOT NULL,
-    "month_key" text NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS "budget_limit_user_cat_month_idx" ON "budget_limits" ("user_id", "category", "month_key");`,
+  `CREATE TABLE IF NOT EXISTS \`budget_limits\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`category\` VARCHAR(128) NOT NULL,
+    \`limit_gco\` DECIMAL(24, 8) NOT NULL,
+    \`month_key\` VARCHAR(16) NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY \`budget_limit_user_cat_month_idx\` (\`user_id\`, \`category\`, \`month_key\`),
+    CONSTRAINT \`fk_budget_limits_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "price_alerts" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "condition" text NOT NULL,
-    "target_price_gco" numeric(24, 8) NOT NULL,
-    "is_triggered" boolean DEFAULT false NOT NULL,
-    "triggered_at" timestamp,
-    "is_active" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`price_alerts\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`condition\` VARCHAR(64) NOT NULL,
+    \`target_price_gco\` DECIMAL(24, 8) NOT NULL,
+    \`is_triggered\` TINYINT(1) NOT NULL DEFAULT 0,
+    \`triggered_at\` DATETIME NULL DEFAULT NULL,
+    \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_price_alerts_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_price_alerts_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "learn_articles" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "category" text NOT NULL,
-    "title" text NOT NULL,
-    "summary" text DEFAULT '',
-    "content" text NOT NULL,
-    "author_user_id" integer REFERENCES "users"("id"),
-    "is_published" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
+  `CREATE TABLE IF NOT EXISTS \`learn_articles\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`category\` VARCHAR(64) NOT NULL,
+    \`title\` VARCHAR(255) NOT NULL,
+    \`summary\` TEXT,
+    \`content\` TEXT NOT NULL,
+    \`author_user_id\` INT,
+    \`is_published\` TINYINT(1) NOT NULL DEFAULT 1,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT \`fk_learn_author\` FOREIGN KEY (\`author_user_id\`) REFERENCES \`users\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 
-  `CREATE TABLE IF NOT EXISTS "user_watchlists" (
-    "id" serial PRIMARY KEY NOT NULL,
-    "user_id" integer NOT NULL REFERENCES "users"("id"),
-    "coin_id" integer NOT NULL REFERENCES "coins"("id"),
-    "created_at" timestamp DEFAULT now() NOT NULL
-  );`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS "watchlist_user_coin_idx" ON "user_watchlists" ("user_id", "coin_id");`,
+  `CREATE TABLE IF NOT EXISTS \`user_watchlists\` (
+    \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    \`user_id\` INT NOT NULL,
+    \`coin_id\` INT NOT NULL,
+    \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY \`watchlist_user_coin_idx\` (\`user_id\`, \`coin_id\`),
+    CONSTRAINT \`fk_watchlist_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`),
+    CONSTRAINT \`fk_watchlist_coin\` FOREIGN KEY (\`coin_id\`) REFERENCES \`coins\`(\`id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
 ];
 
 /**
- * Automatically creates all PostgreSQL tables and indexes if the database is fresh
+ * Automatically creates all MySQL/MariaDB tables and indexes if the database is fresh
  * (zero manual CLI migration required when uploading files to Hostinger).
  */
 export async function ensureDatabaseSchema(): Promise<void> {
@@ -696,30 +792,48 @@ export async function ensureDatabaseSchema(): Promise<void> {
 
   schemaPromise = (async () => {
     try {
-      const client = await pool.connect();
+      const conn = await pool.getConnection();
       try {
-        // Fast read-only check: if core & latest tables + columns already exist, skip DDL
-        const check = await client.query(`
-          SELECT
-            to_regclass('public.users') AS users_tbl,
-            to_regclass('public.coins') AS coins_tbl,
-            to_regclass('public.user_watchlists') AS watch_tbl,
-            EXISTS (
-              SELECT 1 FROM information_schema.columns
-              WHERE table_schema = 'public' AND table_name = 'coins' AND column_name = 'is_verified'
-            ) AS has_is_verified
-        `);
-        const row = check.rows[0];
-        if (row?.users_tbl && row?.coins_tbl && row?.watch_tbl && row?.has_is_verified) {
+        const [tblRows] = (await conn.query(
+          `SELECT table_name FROM information_schema.tables
+           WHERE table_schema = DATABASE()
+             AND table_name IN ('users', 'coins', 'user_watchlists')`
+        )) as unknown as [Array<{ table_name?: string; TABLE_NAME?: string }>, unknown];
+
+        const foundNames = new Set(
+          tblRows.map((r) => String(r.table_name ?? r.TABLE_NAME ?? '').toLowerCase())
+        );
+
+        const [colRows] = (await conn.query(
+          `SELECT column_name FROM information_schema.columns
+           WHERE table_schema = DATABASE()
+             AND table_name = 'coins'
+             AND column_name = 'is_verified'`
+        )) as unknown as [Array<{ column_name?: string; COLUMN_NAME?: string }>, unknown];
+
+        const hasIsVerified = colRows.length > 0;
+
+        if (
+          foundNames.has('users') &&
+          foundNames.has('coins') &&
+          foundNames.has('user_watchlists') &&
+          hasIsVerified
+        ) {
           schemaReady = true;
           return;
         }
 
         for (const stmt of SCHEMA_STATEMENTS) {
-          await client.query(stmt);
+          await conn.query(stmt);
+        }
+
+        if (foundNames.has('coins') && !hasIsVerified) {
+          await conn.query(
+            `ALTER TABLE \`coins\` ADD COLUMN \`is_verified\` TINYINT(1) NOT NULL DEFAULT 0`
+          );
         }
       } finally {
-        client.release();
+        conn.release();
       }
       schemaReady = true;
     } catch (err) {

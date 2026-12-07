@@ -1,26 +1,26 @@
 import {
   boolean,
-  integer,
-  numeric,
-  pgTable,
-  serial,
+  decimal,
+  int,
+  mysqlTable,
   text,
   timestamp,
   uniqueIndex,
-} from 'drizzle-orm/pg-core';
+  varchar,
+} from 'drizzle-orm/mysql-core';
 
 // 1. Users & Security
-export const users = pgTable('users', {
-  id: serial('id').primaryKey(),
-  uid: text('uid').notNull().unique(),
-  username: text('username').notNull().unique(),
-  email: text('email').unique(),
+export const users = mysqlTable('users', {
+  id: int('id').autoincrement().primaryKey(),
+  uid: varchar('uid', { length: 191 }).notNull().unique(),
+  username: varchar('username', { length: 191 }).notNull().unique(),
+  email: varchar('email', { length: 191 }).unique(),
   passwordHash: text('password_hash'),
-  displayName: text('display_name').notNull(),
+  displayName: varchar('display_name', { length: 255 }).notNull(),
   avatarUrl: text('avatar_url'),
-  bio: text('bio').default(''),
-  role: text('role').notNull().default('user'), // user | support | moderator | admin | super_admin
-  membershipTier: text('membership_tier').notNull().default('Free'), // Free | Silver | Gold | Platinum | VIP
+  bio: text('bio').$defaultFn(() => ''),
+  role: varchar('role', { length: 64 }).notNull().default('user'), // user | support | moderator | admin | super_admin
+  membershipTier: varchar('membership_tier', { length: 64 }).notNull().default('Free'), // Free | Silver | Gold | Platinum | VIP
   membershipExpiresAt: timestamp('membership_expires_at'),
   autoRenew: boolean('auto_renew').notNull().default(false),
   membershipCancelled: boolean('membership_cancelled').notNull().default(false),
@@ -28,27 +28,27 @@ export const users = pgTable('users', {
   isBanned: boolean('is_banned').notNull().default(false),
   walletLocked: boolean('wallet_locked').notNull().default(false),
   twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
-  twoFactorCode: text('two_factor_code'),
+  twoFactorCode: varchar('two_factor_code', { length: 32 }),
   recoveryCodeHash: text('recovery_code_hash'),
-  failedLoginAttempts: integer('failed_login_attempts').notNull().default(0),
+  failedLoginAttempts: int('failed_login_attempts').notNull().default(0),
   lockedUntil: timestamp('locked_until'),
-  referralCode: text('referral_code').notNull().unique(),
-  referredByUserId: integer('referred_by_user_id'),
-  referralRewardStatus: text('referral_reward_status').notNull().default('none'), // none | pending | approved | rejected
-  loyaltyPoints: integer('loyalty_points').notNull().default(0),
-  telegramHandle: text('telegram_handle'),
+  referralCode: varchar('referral_code', { length: 191 }).notNull().unique(),
+  referredByUserId: int('referred_by_user_id'),
+  referralRewardStatus: varchar('referral_reward_status', { length: 64 }).notNull().default('none'), // none | pending | approved | rejected
+  loyaltyPoints: int('loyalty_points').notNull().default(0),
+  telegramHandle: varchar('telegram_handle', { length: 191 }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
-export const userSessions = pgTable('user_sessions', {
-  id: serial('id').primaryKey(),
-  sessionTokenHash: text('session_token_hash').notNull().unique(),
-  userId: integer('user_id')
+export const userSessions = mysqlTable('user_sessions', {
+  id: int('id').autoincrement().primaryKey(),
+  sessionTokenHash: varchar('session_token_hash', { length: 191 }).notNull().unique(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  deviceName: text('device_name').notNull(),
-  ipAddress: text('ip_address'),
+  deviceName: varchar('device_name', { length: 255 }).notNull(),
+  ipAddress: varchar('ip_address', { length: 128 }),
   userAgent: text('user_agent'),
   isRevoked: boolean('is_revoked').notNull().default(false),
   lastActiveAt: timestamp('last_active_at').defaultNow().notNull(),
@@ -56,88 +56,95 @@ export const userSessions = pgTable('user_sessions', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const loginLogs = pgTable('login_logs', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id').references(() => users.id),
-  identifier: text('identifier').notNull(),
-  status: text('status').notNull(), // success | failed | blocked
-  ipAddress: text('ip_address'),
-  deviceName: text('device_name'),
-  reason: text('reason'),
+export const loginLogs = mysqlTable('login_logs', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id').references(() => users.id),
+  identifier: varchar('identifier', { length: 255 }).notNull(),
+  status: varchar('status', { length: 64 }).notNull(), // success | failed | blocked
+  ipAddress: varchar('ip_address', { length: 128 }),
+  deviceName: varchar('device_name', { length: 255 }),
+  reason: varchar('reason', { length: 255 }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const securityAlerts = pgTable('security_alerts', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const securityAlerts = mysqlTable('security_alerts', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  severity: text('severity').notNull().default('info'), // info | warning | critical
-  title: text('title').notNull(),
+  severity: varchar('severity', { length: 64 }).notNull().default('info'), // info | warning | critical
+  title: varchar('title', { length: 255 }).notNull(),
   description: text('description').notNull(),
   isResolved: boolean('is_resolved').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 2. Platform Configuration
-export const platformSettings = pgTable('platform_settings', {
-  id: serial('id').primaryKey(),
-  appName: text('app_name').notNull().default('Gcoin Wallet'),
-  logoUrl: text('logo_url').default('/src/assets/images/gcoin_logo_emblem_1796506368969.jpg'),
-  coinCreationFeeGco: numeric('coin_creation_fee_gco', { precision: 24, scale: 8 })
+export const platformSettings = mysqlTable('platform_settings', {
+  id: int('id').autoincrement().primaryKey(),
+  appName: varchar('app_name', { length: 255 }).notNull().default('Gcoin Wallet'),
+  logoUrl: varchar('logo_url', { length: 512 }).default('/src/assets/images/gcoin_logo_emblem_1796506368969.jpg'),
+  coinCreationFeeGco: decimal('coin_creation_fee_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('5.00000000'),
-  creatorAllocationPct: numeric('creator_allocation_pct', { precision: 10, scale: 4 })
+  creatorAllocationPct: decimal('creator_allocation_pct', { precision: 10, scale: 4 })
     .notNull()
     .default('10.0000'),
-  defaultTransferFeeGco: numeric('default_transfer_fee_gco', { precision: 24, scale: 8 })
+  defaultTransferFeeGco: decimal('default_transfer_fee_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('0.50000000'),
-  tradingFeePct: numeric('trading_fee_pct', { precision: 10, scale: 4 })
+  tradingFeePct: decimal('trading_fee_pct', { precision: 10, scale: 4 })
     .notNull()
     .default('0.2000'),
-  p2pFeePct: numeric('p2p_fee_pct', { precision: 10, scale: 4 })
+  p2pFeePct: decimal('p2p_fee_pct', { precision: 10, scale: 4 })
     .notNull()
     .default('0.2000'),
-  platformFeeSharePct: numeric('platform_fee_share_pct', { precision: 10, scale: 4 })
+  platformFeeSharePct: decimal('platform_fee_share_pct', { precision: 10, scale: 4 })
     .notNull()
     .default('70.0000'),
-  creatorFeeSharePct: numeric('creator_fee_share_pct', { precision: 10, scale: 4 })
+  creatorFeeSharePct: decimal('creator_fee_share_pct', { precision: 10, scale: 4 })
     .notNull()
     .default('30.0000'),
-  dailyTransferLimitGco: numeric('daily_transfer_limit_gco', { precision: 24, scale: 8 })
+  dailyTransferLimitGco: decimal('daily_transfer_limit_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('50000.00000000'),
-  telegramChannelUrl: text('telegram_channel_url').notNull().default('https://t.me/gcoin_official'),
-  supportUrl: text('support_url').notNull().default('https://t.me/gcoin_support'),
+  telegramChannelUrl: varchar('telegram_channel_url', { length: 512 })
+    .notNull()
+    .default('https://t.me/gcoin_official'),
+  supportUrl: varchar('support_url', { length: 512 })
+    .notNull()
+    .default('https://t.me/gcoin_support'),
   paymentMethodsJson: text('payment_methods_json')
     .notNull()
-    .default('["Bank Transfer","InstaPay","Vodafone Cash","Wise","Revolut"]'),
+    .$defaultFn(() => '["Bank Transfer","InstaPay","Vodafone Cash","Wise","Revolut"]'),
   announcementsJson: text('announcements_json')
     .notNull()
-    .default('[{"id":"ann-1","title":"GCO Pegged 1:1 USD","titleAr":"عملة GCO مرتبطة 1:1 بالدولار","body":"GCO serves as the core settlement currency across all ecosystem markets.","bodyAr":"تعمل عملة GCO كعملة تسوية أساسية في كافة أسواق المنظومة."}]'),
+    .$defaultFn(
+      () =>
+        '[{"id":"ann-1","title":"GCO Pegged 1:1 USD","titleAr":"عملة GCO مرتبطة 1:1 بالدولار","body":"GCO serves as the core settlement currency across all ecosystem markets.","bodyAr":"تعمل عملة GCO كعملة تسوية أساسية في كافة أسواق المنظومة."}]'
+    ),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
 // 3. Coins & Treasuries
-export const coins = pgTable('coins', {
-  id: serial('id').primaryKey(),
-  internalCoinId: text('internal_coin_id').notNull().unique(),
-  symbol: text('symbol').notNull().unique(),
-  name: text('name').notNull(),
-  description: text('description').default(''),
+export const coins = mysqlTable('coins', {
+  id: int('id').autoincrement().primaryKey(),
+  internalCoinId: varchar('internal_coin_id', { length: 191 }).notNull().unique(),
+  symbol: varchar('symbol', { length: 64 }).notNull().unique(),
+  name: varchar('name', { length: 255 }).notNull(),
+  description: text('description').$defaultFn(() => ''),
   logoUrl: text('logo_url'),
-  creatorUserId: integer('creator_user_id').references(() => users.id),
-  totalSupply: numeric('total_supply', { precision: 30, scale: 8 }).notNull(),
-  circulatingSupply: numeric('circulating_supply', { precision: 30, scale: 8 }).notNull(),
-  burnedAmount: numeric('burned_amount', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
-  creatorAllocationAmount: numeric('creator_allocation_amount', { precision: 30, scale: 8 })
+  creatorUserId: int('creator_user_id').references(() => users.id),
+  totalSupply: decimal('total_supply', { precision: 30, scale: 8 }).notNull(),
+  circulatingSupply: decimal('circulating_supply', { precision: 30, scale: 8 }).notNull(),
+  burnedAmount: decimal('burned_amount', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
+  creatorAllocationAmount: decimal('creator_allocation_amount', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
   creatorAllocationDistributed: boolean('creator_allocation_distributed').notNull().default(false),
-  creatorAllocationTxId: text('creator_allocation_tx_id'),
+  creatorAllocationTxId: varchar('creator_allocation_tx_id', { length: 191 }),
   creatorAllocatedAt: timestamp('creator_allocated_at'),
-  priceGco: numeric('price_gco', { precision: 24, scale: 8 }).notNull().default('1.00000000'),
+  priceGco: decimal('price_gco', { precision: 24, scale: 8 }).notNull().default('1.00000000'),
   isNative: boolean('is_native').notNull().default(false),
   isVerified: boolean('is_verified').notNull().default(false),
   isFeatured: boolean('is_featured').notNull().default(false),
@@ -146,36 +153,36 @@ export const coins = pgTable('coins', {
   twitterUrl: text('twitter_url'),
   websiteUrl: text('website_url'),
   socialLinksJson: text('social_links_json'),
-  initialLiquidityGco: numeric('initial_liquidity_gco', { precision: 24, scale: 8 })
+  initialLiquidityGco: decimal('initial_liquidity_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  initialLiquidityCoin: numeric('initial_liquidity_coin', { precision: 30, scale: 8 })
+  initialLiquidityCoin: decimal('initial_liquidity_coin', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  fingerprintHash: text('fingerprint_hash').notNull(),
+  fingerprintHash: varchar('fingerprint_hash', { length: 191 }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const wallets = pgTable(
+export const wallets = mysqlTable(
   'wallets',
   {
-    id: serial('id').primaryKey(),
-    userId: integer('user_id')
+    id: int('id').autoincrement().primaryKey(),
+    userId: int('user_id')
       .references(() => users.id)
       .notNull(),
-    coinId: integer('coin_id')
+    coinId: int('coin_id')
       .references(() => coins.id)
       .notNull(),
-    availableBalance: numeric('available_balance', { precision: 30, scale: 8 })
+    availableBalance: decimal('available_balance', { precision: 30, scale: 8 })
       .notNull()
       .default('0.00000000'),
-    reservedBalance: numeric('reserved_balance', { precision: 30, scale: 8 })
+    reservedBalance: decimal('reserved_balance', { precision: 30, scale: 8 })
       .notNull()
       .default('0.00000000'),
-    frozenBalance: numeric('frozen_balance', { precision: 30, scale: 8 })
+    frozenBalance: decimal('frozen_balance', { precision: 30, scale: 8 })
       .notNull()
       .default('0.00000000'),
-    totalCostBasisGco: numeric('total_cost_basis_gco', { precision: 30, scale: 8 })
+    totalCostBasisGco: decimal('total_cost_basis_gco', { precision: 30, scale: 8 })
       .notNull()
       .default('0.00000000'),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -183,94 +190,94 @@ export const wallets = pgTable(
   (table) => [uniqueIndex('wallets_user_coin_idx').on(table.userId, table.coinId)]
 );
 
-export const treasuries = pgTable('treasuries', {
-  id: serial('id').primaryKey(),
-  treasuryCode: text('treasury_code').notNull().unique(),
-  name: text('name').notNull(),
-  treasuryType: text('treasury_type').notNull(), // coin_treasury | creator_earnings | platform_earnings | liquidity_reserve | personal_budget | project_treasury | business_treasury
-  coinId: integer('coin_id')
+export const treasuries = mysqlTable('treasuries', {
+  id: int('id').autoincrement().primaryKey(),
+  treasuryCode: varchar('treasury_code', { length: 191 }).notNull().unique(),
+  name: varchar('name', { length: 255 }).notNull(),
+  treasuryType: varchar('treasury_type', { length: 64 }).notNull(), // coin_treasury | creator_earnings | platform_earnings | liquidity_reserve | personal_budget | project_treasury | business_treasury
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  balanceCoinId: integer('balance_coin_id')
+  balanceCoinId: int('balance_coin_id')
     .references(() => coins.id)
     .notNull(),
-  ownerUserId: integer('owner_user_id').references(() => users.id),
-  projectId: integer('project_id'),
-  availableBalance: numeric('available_balance', { precision: 30, scale: 8 })
+  ownerUserId: int('owner_user_id').references(() => users.id),
+  projectId: int('project_id'),
+  availableBalance: decimal('available_balance', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  reservedBalance: numeric('reserved_balance', { precision: 30, scale: 8 })
+  reservedBalance: decimal('reserved_balance', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  totalRevenue: numeric('total_revenue', { precision: 30, scale: 8 })
+  totalRevenue: decimal('total_revenue', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  totalExpense: numeric('total_expense', { precision: 30, scale: 8 })
+  totalExpense: decimal('total_expense', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  monthlyBudget: numeric('monthly_budget', { precision: 30, scale: 8 })
+  monthlyBudget: decimal('monthly_budget', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  financialGoal: numeric('financial_goal', { precision: 30, scale: 8 })
+  financialGoal: decimal('financial_goal', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  targetDate: text('target_date'),
-  note: text('note').default(''),
+  targetDate: varchar('target_date', { length: 64 }),
+  note: text('note').$defaultFn(() => ''),
   isShared: boolean('is_shared').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
 // 4. Double-Entry Financial Ledger (Append-only)
-export const ledgerTransactions = pgTable('ledger_transactions', {
-  id: serial('id').primaryKey(),
-  txRef: text('tx_ref').notNull().unique(),
-  idempotencyKey: text('idempotency_key').unique(),
-  txType: text('tx_type').notNull(),
-  status: text('status').notNull().default('committed'),
-  initiatorUserId: integer('initiator_user_id').references(() => users.id),
-  coinId: integer('coin_id').references(() => coins.id),
-  referenceType: text('reference_type'),
-  referenceId: text('reference_id'),
+export const ledgerTransactions = mysqlTable('ledger_transactions', {
+  id: int('id').autoincrement().primaryKey(),
+  txRef: varchar('tx_ref', { length: 191 }).notNull().unique(),
+  idempotencyKey: varchar('idempotency_key', { length: 191 }).unique(),
+  txType: varchar('tx_type', { length: 64 }).notNull(),
+  status: varchar('status', { length: 64 }).notNull().default('committed'),
+  initiatorUserId: int('initiator_user_id').references(() => users.id),
+  coinId: int('coin_id').references(() => coins.id),
+  referenceType: varchar('reference_type', { length: 128 }),
+  referenceId: varchar('reference_id', { length: 191 }),
   description: text('description').notNull(),
-  feeTotalGco: numeric('fee_total_gco', { precision: 24, scale: 8 }).notNull().default('0.00000000'),
-  platformShareGco: numeric('platform_share_gco', { precision: 24, scale: 8 })
+  feeTotalGco: decimal('fee_total_gco', { precision: 24, scale: 8 }).notNull().default('0.00000000'),
+  platformShareGco: decimal('platform_share_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  creatorShareGco: numeric('creator_share_gco', { precision: 24, scale: 8 })
+  creatorShareGco: decimal('creator_share_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  reversesTxId: integer('reverses_tx_id'),
+  reversesTxId: int('reverses_tx_id'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const ledgerEntries = pgTable('ledger_entries', {
-  id: serial('id').primaryKey(),
-  transactionId: integer('transaction_id')
+export const ledgerEntries = mysqlTable('ledger_entries', {
+  id: int('id').autoincrement().primaryKey(),
+  transactionId: int('transaction_id')
     .references(() => ledgerTransactions.id)
     .notNull(),
-  accountType: text('account_type').notNull(), // user_wallet | treasury | system_issuance
-  walletId: integer('wallet_id').references(() => wallets.id),
-  treasuryId: integer('treasury_id').references(() => treasuries.id),
-  bucket: text('bucket').notNull().default('available'), // available | reserved | frozen
-  coinId: integer('coin_id')
+  accountType: varchar('account_type', { length: 64 }).notNull(), // user_wallet | treasury | system_issuance
+  walletId: int('wallet_id').references(() => wallets.id),
+  treasuryId: int('treasury_id').references(() => treasuries.id),
+  bucket: varchar('bucket', { length: 64 }).notNull().default('available'), // available | reserved | frozen
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  direction: text('direction').notNull(), // debit | credit
-  amount: numeric('amount', { precision: 30, scale: 8 }).notNull(),
-  balanceBefore: numeric('balance_before', { precision: 30, scale: 8 }).notNull(),
-  balanceAfter: numeric('balance_after', { precision: 30, scale: 8 }).notNull(),
-  sourceLabel: text('source_label'),
+  direction: varchar('direction', { length: 32 }).notNull(), // debit | credit
+  amount: decimal('amount', { precision: 30, scale: 8 }).notNull(),
+  balanceBefore: decimal('balance_before', { precision: 30, scale: 8 }).notNull(),
+  balanceAfter: decimal('balance_after', { precision: 30, scale: 8 }).notNull(),
+  sourceLabel: varchar('source_label', { length: 255 }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 5. Real-Time Notifications
-export const notifications = pgTable('notifications', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id').references(() => users.id),
-  targetRole: text('target_role').notNull().default('user'), // user | admin
-  category: text('category').notNull(),
-  title: text('title').notNull(),
+export const notifications = mysqlTable('notifications', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id').references(() => users.id),
+  targetRole: varchar('target_role', { length: 64 }).notNull().default('user'), // user | admin
+  category: varchar('category', { length: 64 }).notNull(),
+  title: varchar('title', { length: 255 }).notNull(),
   body: text('body').notNull(),
   metadataJson: text('metadata_json'),
   isRead: boolean('is_read').notNull().default(false),
@@ -279,99 +286,99 @@ export const notifications = pgTable('notifications', {
 });
 
 // 6. Exchange Pro (Order Book & Matching Engine)
-export const exchangeOrders = pgTable('exchange_orders', {
-  id: serial('id').primaryKey(),
-  orderRef: text('order_ref').notNull().unique(),
-  userId: integer('user_id')
+export const exchangeOrders = mysqlTable('exchange_orders', {
+  id: int('id').autoincrement().primaryKey(),
+  orderRef: varchar('order_ref', { length: 191 }).notNull().unique(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  baseCoinId: integer('base_coin_id')
+  baseCoinId: int('base_coin_id')
     .references(() => coins.id)
     .notNull(),
-  quoteCoinId: integer('quote_coin_id')
+  quoteCoinId: int('quote_coin_id')
     .references(() => coins.id)
     .notNull(),
-  side: text('side').notNull(), // buy | sell
-  orderType: text('order_type').notNull(), // market | limit | stop_loss | take_profit | oco
-  price: numeric('price', { precision: 24, scale: 8 }).notNull(),
-  stopPrice: numeric('stop_price', { precision: 24, scale: 8 }),
-  takeProfitPrice: numeric('take_profit_price', { precision: 24, scale: 8 }),
-  quantity: numeric('quantity', { precision: 30, scale: 8 }).notNull(),
-  filledQuantity: numeric('filled_quantity', { precision: 30, scale: 8 })
+  side: varchar('side', { length: 32 }).notNull(), // buy | sell
+  orderType: varchar('order_type', { length: 64 }).notNull(), // market | limit | stop_loss | take_profit | oco
+  price: decimal('price', { precision: 24, scale: 8 }).notNull(),
+  stopPrice: decimal('stop_price', { precision: 24, scale: 8 }),
+  takeProfitPrice: decimal('take_profit_price', { precision: 24, scale: 8 }),
+  quantity: decimal('quantity', { precision: 30, scale: 8 }).notNull(),
+  filledQuantity: decimal('filled_quantity', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  remainingQuantity: numeric('remaining_quantity', { precision: 30, scale: 8 }).notNull(),
-  reservedAmount: numeric('reserved_amount', { precision: 30, scale: 8 })
+  remainingQuantity: decimal('remaining_quantity', { precision: 30, scale: 8 }).notNull(),
+  reservedAmount: decimal('reserved_amount', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  status: text('status').notNull().default('open'), // open | partial | filled | cancelled | pending_trigger
+  status: varchar('status', { length: 64 }).notNull().default('open'), // open | partial | filled | cancelled | pending_trigger
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
-export const trades = pgTable('trades', {
-  id: serial('id').primaryKey(),
-  tradeRef: text('trade_ref').notNull().unique(),
-  baseCoinId: integer('base_coin_id')
+export const trades = mysqlTable('trades', {
+  id: int('id').autoincrement().primaryKey(),
+  tradeRef: varchar('trade_ref', { length: 191 }).notNull().unique(),
+  baseCoinId: int('base_coin_id')
     .references(() => coins.id)
     .notNull(),
-  quoteCoinId: integer('quote_coin_id')
+  quoteCoinId: int('quote_coin_id')
     .references(() => coins.id)
     .notNull(),
-  buyOrderId: integer('buy_order_id')
+  buyOrderId: int('buy_order_id')
     .references(() => exchangeOrders.id)
     .notNull(),
-  sellOrderId: integer('sell_order_id')
+  sellOrderId: int('sell_order_id')
     .references(() => exchangeOrders.id)
     .notNull(),
-  buyerId: integer('buyer_id')
+  buyerId: int('buyer_id')
     .references(() => users.id)
     .notNull(),
-  sellerId: integer('seller_id')
+  sellerId: int('seller_id')
     .references(() => users.id)
     .notNull(),
-  price: numeric('price', { precision: 24, scale: 8 }).notNull(),
-  quantity: numeric('quantity', { precision: 30, scale: 8 }).notNull(),
-  totalGco: numeric('total_gco', { precision: 30, scale: 8 }).notNull(),
-  feeGco: numeric('fee_gco', { precision: 24, scale: 8 }).notNull(),
-  ledgerTxId: integer('ledger_tx_id').references(() => ledgerTransactions.id),
+  price: decimal('price', { precision: 24, scale: 8 }).notNull(),
+  quantity: decimal('quantity', { precision: 30, scale: 8 }).notNull(),
+  totalGco: decimal('total_gco', { precision: 30, scale: 8 }).notNull(),
+  feeGco: decimal('fee_gco', { precision: 24, scale: 8 }).notNull(),
+  ledgerTxId: int('ledger_tx_id').references(() => ledgerTransactions.id),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 7. Liquidity & ICO / Launchpad
-export const liquidityPools = pgTable('liquidity_pools', {
-  id: serial('id').primaryKey(),
-  coinId: integer('coin_id')
+export const liquidityPools = mysqlTable('liquidity_pools', {
+  id: int('id').autoincrement().primaryKey(),
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull()
     .unique(),
-  quoteCoinId: integer('quote_coin_id')
+  quoteCoinId: int('quote_coin_id')
     .references(() => coins.id)
     .notNull(),
-  reserveCoin: numeric('reserve_coin', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
-  reserveGco: numeric('reserve_gco', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
-  totalLpShares: numeric('total_lp_shares', { precision: 30, scale: 8 })
+  reserveCoin: decimal('reserve_coin', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
+  reserveGco: decimal('reserve_gco', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
+  totalLpShares: decimal('total_lp_shares', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
-export const liquidityPositions = pgTable(
+export const liquidityPositions = mysqlTable(
   'liquidity_positions',
   {
-    id: serial('id').primaryKey(),
-    poolId: integer('pool_id')
+    id: int('id').autoincrement().primaryKey(),
+    poolId: int('pool_id')
       .references(() => liquidityPools.id)
       .notNull(),
-    userId: integer('user_id')
+    userId: int('user_id')
       .references(() => users.id)
       .notNull(),
-    lpShares: numeric('lp_shares', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
-    depositedCoin: numeric('deposited_coin', { precision: 30, scale: 8 })
+    lpShares: decimal('lp_shares', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
+    depositedCoin: decimal('deposited_coin', { precision: 30, scale: 8 })
       .notNull()
       .default('0.00000000'),
-    depositedGco: numeric('deposited_gco', { precision: 30, scale: 8 })
+    depositedGco: decimal('deposited_gco', { precision: 30, scale: 8 })
       .notNull()
       .default('0.00000000'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -380,127 +387,127 @@ export const liquidityPositions = pgTable(
   (table) => [uniqueIndex('liq_pos_pool_user_idx').on(table.poolId, table.userId)]
 );
 
-export const icoCampaigns = pgTable('ico_campaigns', {
-  id: serial('id').primaryKey(),
-  coinId: integer('coin_id')
+export const icoCampaigns = mysqlTable('ico_campaigns', {
+  id: int('id').autoincrement().primaryKey(),
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  creatorUserId: integer('creator_user_id')
+  creatorUserId: int('creator_user_id')
     .references(() => users.id)
     .notNull(),
-  title: text('title').notNull(),
-  description: text('description').default(''),
-  priceGco: numeric('price_gco', { precision: 24, scale: 8 }).notNull(),
-  targetSupply: numeric('target_supply', { precision: 30, scale: 8 }).notNull(),
-  soldAmount: numeric('sold_amount', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
-  minContributionGco: numeric('min_contribution_gco', { precision: 24, scale: 8 })
+  title: varchar('title', { length: 255 }).notNull(),
+  description: text('description').$defaultFn(() => ''),
+  priceGco: decimal('price_gco', { precision: 24, scale: 8 }).notNull(),
+  targetSupply: decimal('target_supply', { precision: 30, scale: 8 }).notNull(),
+  soldAmount: decimal('sold_amount', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
+  minContributionGco: decimal('min_contribution_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('1.00000000'),
-  maxContributionGco: numeric('max_contribution_gco', { precision: 24, scale: 8 })
+  maxContributionGco: decimal('max_contribution_gco', { precision: 24, scale: 8 })
     .notNull()
     .default('10000.00000000'),
-  softCapGco: numeric('soft_cap_gco', { precision: 24, scale: 8 }).notNull(),
-  hardCapGco: numeric('hard_cap_gco', { precision: 24, scale: 8 }).notNull(),
-  raisedGco: numeric('raised_gco', { precision: 24, scale: 8 }).notNull().default('0.00000000'),
-  status: text('status').notNull().default('active'), // active | succeeded | failed | finalized
+  softCapGco: decimal('soft_cap_gco', { precision: 24, scale: 8 }).notNull(),
+  hardCapGco: decimal('hard_cap_gco', { precision: 24, scale: 8 }).notNull(),
+  raisedGco: decimal('raised_gco', { precision: 24, scale: 8 }).notNull().default('0.00000000'),
+  status: varchar('status', { length: 64 }).notNull().default('active'), // active | succeeded | failed | finalized
   startsAt: timestamp('starts_at').defaultNow().notNull(),
   endsAt: timestamp('ends_at').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const icoContributions = pgTable('ico_contributions', {
-  id: serial('id').primaryKey(),
-  campaignId: integer('campaign_id')
+export const icoContributions = mysqlTable('ico_contributions', {
+  id: int('id').autoincrement().primaryKey(),
+  campaignId: int('campaign_id')
     .references(() => icoCampaigns.id)
     .notNull(),
-  userId: integer('user_id')
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  amountGco: numeric('amount_gco', { precision: 24, scale: 8 }).notNull(),
-  allocatedCoin: numeric('allocated_coin', { precision: 30, scale: 8 }).notNull(),
-  status: text('status').notNull().default('frozen'), // frozen | released | refunded
+  amountGco: decimal('amount_gco', { precision: 24, scale: 8 }).notNull(),
+  allocatedCoin: decimal('allocated_coin', { precision: 30, scale: 8 }).notNull(),
+  status: varchar('status', { length: 64 }).notNull().default('frozen'), // frozen | released | refunded
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 8. Deposits & Withdrawals
-export const depositsWithdrawals = pgTable('deposits_withdrawals', {
-  id: serial('id').primaryKey(),
-  requestRef: text('request_ref').notNull().unique(),
-  userId: integer('user_id')
+export const depositsWithdrawals = mysqlTable('deposits_withdrawals', {
+  id: int('id').autoincrement().primaryKey(),
+  requestRef: varchar('request_ref', { length: 191 }).notNull().unique(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  coinId: integer('coin_id')
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  type: text('type').notNull(), // deposit | withdrawal
-  amount: numeric('amount', { precision: 30, scale: 8 }).notNull(),
-  paymentMethod: text('payment_method').notNull(),
+  type: varchar('type', { length: 64 }).notNull(), // deposit | withdrawal
+  amount: decimal('amount', { precision: 30, scale: 8 }).notNull(),
+  paymentMethod: varchar('payment_method', { length: 191 }).notNull(),
   paymentDetails: text('payment_details').notNull(),
   proofReference: text('proof_reference'),
-  status: text('status').notNull().default('pending'), // pending | approved | rejected
-  reviewedByUserId: integer('reviewed_by_user_id').references(() => users.id),
+  status: varchar('status', { length: 64 }).notNull().default('pending'), // pending | approved | rejected
+  reviewedByUserId: int('reviewed_by_user_id').references(() => users.id),
   reviewNote: text('review_note'),
-  ledgerTxId: integer('ledger_tx_id').references(() => ledgerTransactions.id),
+  ledgerTxId: int('ledger_tx_id').references(() => ledgerTransactions.id),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
 // 9. P2P & OTC Marketplace
-export const p2pAds = pgTable('p2p_ads', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const p2pAds = mysqlTable('p2p_ads', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  coinId: integer('coin_id')
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  side: text('side').notNull(), // buy | sell
-  adType: text('ad_type').notNull().default('p2p'), // p2p | otc
-  priceUsd: numeric('price_usd', { precision: 24, scale: 8 }).notNull(),
-  minAmount: numeric('min_amount', { precision: 30, scale: 8 }).notNull(),
-  maxAmount: numeric('max_amount', { precision: 30, scale: 8 }).notNull(),
-  availableAmount: numeric('available_amount', { precision: 30, scale: 8 }).notNull(),
+  side: varchar('side', { length: 32 }).notNull(), // buy | sell
+  adType: varchar('ad_type', { length: 32 }).notNull().default('p2p'), // p2p | otc
+  priceUsd: decimal('price_usd', { precision: 24, scale: 8 }).notNull(),
+  minAmount: decimal('min_amount', { precision: 30, scale: 8 }).notNull(),
+  maxAmount: decimal('max_amount', { precision: 30, scale: 8 }).notNull(),
+  availableAmount: decimal('available_amount', { precision: 30, scale: 8 }).notNull(),
   paymentMethodsJson: text('payment_methods_json').notNull(),
-  terms: text('terms').default(''),
+  terms: text('terms').$defaultFn(() => ''),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const p2pTrades = pgTable('p2p_trades', {
-  id: serial('id').primaryKey(),
-  tradeRef: text('trade_ref').notNull().unique(),
-  adId: integer('ad_id')
+export const p2pTrades = mysqlTable('p2p_trades', {
+  id: int('id').autoincrement().primaryKey(),
+  tradeRef: varchar('trade_ref', { length: 191 }).notNull().unique(),
+  adId: int('ad_id')
     .references(() => p2pAds.id)
     .notNull(),
-  buyerId: integer('buyer_id')
+  buyerId: int('buyer_id')
     .references(() => users.id)
     .notNull(),
-  sellerId: integer('seller_id')
+  sellerId: int('seller_id')
     .references(() => users.id)
     .notNull(),
-  coinId: integer('coin_id')
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  amount: numeric('amount', { precision: 30, scale: 8 }).notNull(),
-  priceUsd: numeric('price_usd', { precision: 24, scale: 8 }).notNull(),
-  totalUsd: numeric('total_usd', { precision: 30, scale: 8 }).notNull(),
-  paymentMethod: text('payment_method').notNull(),
+  amount: decimal('amount', { precision: 30, scale: 8 }).notNull(),
+  priceUsd: decimal('price_usd', { precision: 24, scale: 8 }).notNull(),
+  totalUsd: decimal('total_usd', { precision: 30, scale: 8 }).notNull(),
+  paymentMethod: varchar('payment_method', { length: 191 }).notNull(),
   proofNote: text('proof_note'),
-  escrowAmount: numeric('escrow_amount', { precision: 30, scale: 8 }).notNull(),
-  status: text('status').notNull().default('pending_payment'), // pending_payment | paid | disputed | released | cancelled
+  escrowAmount: decimal('escrow_amount', { precision: 30, scale: 8 }).notNull(),
+  status: varchar('status', { length: 64 }).notNull().default('pending_payment'), // pending_payment | paid | disputed | released | cancelled
   disputeReason: text('dispute_reason'),
-  resolvedByAdminId: integer('resolved_by_admin_id').references(() => users.id),
-  rating: integer('rating'),
+  resolvedByAdminId: int('resolved_by_admin_id').references(() => users.id),
+  rating: int('rating'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
-export const p2pMessages = pgTable('p2p_messages', {
-  id: serial('id').primaryKey(),
-  p2pTradeId: integer('p2p_trade_id')
+export const p2pMessages = mysqlTable('p2p_messages', {
+  id: int('id').autoincrement().primaryKey(),
+  p2pTradeId: int('p2p_trade_id')
     .references(() => p2pTrades.id)
     .notNull(),
-  senderId: integer('sender_id')
+  senderId: int('sender_id')
     .references(() => users.id)
     .notNull(),
   message: text('message').notNull(),
@@ -509,182 +516,182 @@ export const p2pMessages = pgTable('p2p_messages', {
 });
 
 // 10. Earn, Launchpool, Referrals & Tasks
-export const earnProducts = pgTable('earn_products', {
-  id: serial('id').primaryKey(),
-  title: text('title').notNull(),
-  coinId: integer('coin_id')
+export const earnProducts = mysqlTable('earn_products', {
+  id: int('id').autoincrement().primaryKey(),
+  title: varchar('title', { length: 255 }).notNull(),
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  rewardCoinId: integer('reward_coin_id')
+  rewardCoinId: int('reward_coin_id')
     .references(() => coins.id)
     .notNull(),
-  type: text('type').notNull(), // flexible | fixed | launchpool
-  durationDays: integer('duration_days').notNull().default(0),
-  aprPct: numeric('apr_pct', { precision: 10, scale: 4 }).notNull(),
-  rewardSourceTreasuryId: integer('reward_source_treasury_id').references(() => treasuries.id),
-  rewardBudgetRemaining: numeric('reward_budget_remaining', { precision: 30, scale: 8 })
+  type: varchar('type', { length: 64 }).notNull(), // flexible | fixed | launchpool
+  durationDays: int('duration_days').notNull().default(0),
+  aprPct: decimal('apr_pct', { precision: 10, scale: 4 }).notNull(),
+  rewardSourceTreasuryId: int('reward_source_treasury_id').references(() => treasuries.id),
+  rewardBudgetRemaining: decimal('reward_budget_remaining', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  minAmount: numeric('min_amount', { precision: 30, scale: 8 }).notNull().default('1.00000000'),
+  minAmount: decimal('min_amount', { precision: 30, scale: 8 }).notNull().default('1.00000000'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const earnSubscriptions = pgTable('earn_subscriptions', {
-  id: serial('id').primaryKey(),
-  productId: integer('product_id')
+export const earnSubscriptions = mysqlTable('earn_subscriptions', {
+  id: int('id').autoincrement().primaryKey(),
+  productId: int('product_id')
     .references(() => earnProducts.id)
     .notNull(),
-  userId: integer('user_id')
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  amount: numeric('amount', { precision: 30, scale: 8 }).notNull(),
-  earnedReward: numeric('earned_reward', { precision: 30, scale: 8 })
+  amount: decimal('amount', { precision: 30, scale: 8 }).notNull(),
+  earnedReward: decimal('earned_reward', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  status: text('status').notNull().default('active'), // active | redeemed
+  status: varchar('status', { length: 64 }).notNull().default('active'), // active | redeemed
   maturesAt: timestamp('matures_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const userTasks = pgTable('user_tasks', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const userTasks = mysqlTable('user_tasks', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  taskCode: text('task_code').notNull(),
-  periodKey: text('period_key').notNull(),
-  pointsAwarded: integer('points_awarded').notNull().default(0),
-  gcoRewarded: numeric('gco_rewarded', { precision: 24, scale: 8 }).notNull().default('0.00000000'),
+  taskCode: varchar('task_code', { length: 128 }).notNull(),
+  periodKey: varchar('period_key', { length: 64 }).notNull(),
+  pointsAwarded: int('points_awarded').notNull().default(0),
+  gcoRewarded: decimal('gco_rewarded', { precision: 24, scale: 8 }).notNull().default('0.00000000'),
   completedAt: timestamp('completed_at').defaultNow().notNull(),
 });
 
 // 11. Projects, Companies, Approvals & Scheduled Transfers
-export const projects = pgTable('projects', {
-  id: serial('id').primaryKey(),
-  slug: text('slug').notNull().unique(),
-  name: text('name').notNull(),
+export const projects = mysqlTable('projects', {
+  id: int('id').autoincrement().primaryKey(),
+  slug: varchar('slug', { length: 191 }).notNull().unique(),
+  name: varchar('name', { length: 255 }).notNull(),
   description: text('description').notNull(),
-  category: text('category').notNull(),
-  ownerUserId: integer('owner_user_id')
+  category: varchar('category', { length: 128 }).notNull(),
+  ownerUserId: int('owner_user_id')
     .references(() => users.id)
     .notNull(),
-  treasuryId: integer('treasury_id').references(() => treasuries.id),
-  fundingGoalGco: numeric('funding_goal_gco', { precision: 30, scale: 8 }).notNull(),
-  raisedGco: numeric('raised_gco', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
-  equityOfferedPct: numeric('equity_offered_pct', { precision: 10, scale: 4 })
+  treasuryId: int('treasury_id').references(() => treasuries.id),
+  fundingGoalGco: decimal('funding_goal_gco', { precision: 30, scale: 8 }).notNull(),
+  raisedGco: decimal('raised_gco', { precision: 30, scale: 8 }).notNull().default('0.00000000'),
+  equityOfferedPct: decimal('equity_offered_pct', { precision: 10, scale: 4 })
     .notNull()
     .default('10.0000'),
-  realizedProfitGco: numeric('realized_profit_gco', { precision: 30, scale: 8 })
+  realizedProfitGco: decimal('realized_profit_gco', { precision: 30, scale: 8 })
     .notNull()
     .default('0.00000000'),
-  status: text('status').notNull().default('active'), // active | funded | completed
+  status: varchar('status', { length: 64 }).notNull().default('active'), // active | funded | completed
   coverImage: text('cover_image'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const projectMembers = pgTable('project_members', {
-  id: serial('id').primaryKey(),
-  projectId: integer('project_id')
+export const projectMembers = mysqlTable('project_members', {
+  id: int('id').autoincrement().primaryKey(),
+  projectId: int('project_id')
     .references(() => projects.id)
     .notNull(),
-  userId: integer('user_id')
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  role: text('role').notNull().default('member'), // owner | finance | member
+  role: varchar('role', { length: 64 }).notNull().default('member'), // owner | finance | member
   canApproveExpense: boolean('can_approve_expense').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const projectContributions = pgTable('project_contributions', {
-  id: serial('id').primaryKey(),
-  projectId: integer('project_id')
+export const projectContributions = mysqlTable('project_contributions', {
+  id: int('id').autoincrement().primaryKey(),
+  projectId: int('project_id')
     .references(() => projects.id)
     .notNull(),
-  userId: integer('user_id')
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  amountGco: numeric('amount_gco', { precision: 30, scale: 8 }).notNull(),
-  sharePct: numeric('share_pct', { precision: 10, scale: 4 }).notNull(),
+  amountGco: decimal('amount_gco', { precision: 30, scale: 8 }).notNull(),
+  sharePct: decimal('share_pct', { precision: 10, scale: 4 }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const treasuryApprovals = pgTable('treasury_approvals', {
-  id: serial('id').primaryKey(),
-  treasuryId: integer('treasury_id')
+export const treasuryApprovals = mysqlTable('treasury_approvals', {
+  id: int('id').autoincrement().primaryKey(),
+  treasuryId: int('treasury_id')
     .references(() => treasuries.id)
     .notNull(),
-  requestedByUserId: integer('requested_by_user_id')
+  requestedByUserId: int('requested_by_user_id')
     .references(() => users.id)
     .notNull(),
-  recipientUserId: integer('recipient_user_id')
+  recipientUserId: int('recipient_user_id')
     .references(() => users.id)
     .notNull(),
-  coinId: integer('coin_id')
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  amount: numeric('amount', { precision: 30, scale: 8 }).notNull(),
+  amount: decimal('amount', { precision: 30, scale: 8 }).notNull(),
   purpose: text('purpose').notNull(),
-  status: text('status').notNull().default('pending'), // pending | approved | rejected
-  approvedByUserId: integer('approved_by_user_id').references(() => users.id),
+  status: varchar('status', { length: 64 }).notNull().default('pending'), // pending | approved | rejected
+  approvedByUserId: int('approved_by_user_id').references(() => users.id),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const scheduledTransfers = pgTable('scheduled_transfers', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const scheduledTransfers = mysqlTable('scheduled_transfers', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  treasuryId: integer('treasury_id').references(() => treasuries.id),
-  recipientUserId: integer('recipient_user_id')
+  treasuryId: int('treasury_id').references(() => treasuries.id),
+  recipientUserId: int('recipient_user_id')
     .references(() => users.id)
     .notNull(),
-  coinId: integer('coin_id')
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  amount: numeric('amount', { precision: 30, scale: 8 }).notNull(),
-  intervalDays: integer('interval_days').notNull().default(30),
-  note: text('note').default(''),
+  amount: decimal('amount', { precision: 30, scale: 8 }).notNull(),
+  intervalDays: int('interval_days').notNull().default(30),
+  note: text('note').$defaultFn(() => ''),
   nextRunAt: timestamp('next_run_at').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 12. Community & Social
-export const communityPosts = pgTable('community_posts', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const communityPosts = mysqlTable('community_posts', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  groupId: integer('group_id'),
+  groupId: int('group_id'),
   content: text('content').notNull(),
-  coinTag: text('coin_tag'),
-  likesCount: integer('likes_count').notNull().default(0),
-  commentsCount: integer('comments_count').notNull().default(0),
+  coinTag: varchar('coin_tag', { length: 64 }),
+  likesCount: int('likes_count').notNull().default(0),
+  commentsCount: int('comments_count').notNull().default(0),
   isHidden: boolean('is_hidden').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const communityComments = pgTable('community_comments', {
-  id: serial('id').primaryKey(),
-  postId: integer('post_id')
+export const communityComments = mysqlTable('community_comments', {
+  id: int('id').autoincrement().primaryKey(),
+  postId: int('post_id')
     .references(() => communityPosts.id)
     .notNull(),
-  userId: integer('user_id')
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
   content: text('content').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const communityLikes = pgTable(
+export const communityLikes = mysqlTable(
   'community_likes',
   {
-    id: serial('id').primaryKey(),
-    postId: integer('post_id')
+    id: int('id').autoincrement().primaryKey(),
+    postId: int('post_id')
       .references(() => communityPosts.id)
       .notNull(),
-    userId: integer('user_id')
+    userId: int('user_id')
       .references(() => users.id)
       .notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -692,14 +699,14 @@ export const communityLikes = pgTable(
   (table) => [uniqueIndex('comm_like_post_user_idx').on(table.postId, table.userId)]
 );
 
-export const communityFollows = pgTable(
+export const communityFollows = mysqlTable(
   'community_follows',
   {
-    id: serial('id').primaryKey(),
-    followerId: integer('follower_id')
+    id: int('id').autoincrement().primaryKey(),
+    followerId: int('follower_id')
       .references(() => users.id)
       .notNull(),
-    followingId: integer('following_id')
+    followingId: int('following_id')
       .references(() => users.id)
       .notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -707,23 +714,23 @@ export const communityFollows = pgTable(
   (table) => [uniqueIndex('comm_follow_pair_idx').on(table.followerId, table.followingId)]
 );
 
-export const communityGroups = pgTable('community_groups', {
-  id: serial('id').primaryKey(),
-  name: text('name').notNull(),
+export const communityGroups = mysqlTable('community_groups', {
+  id: int('id').autoincrement().primaryKey(),
+  name: varchar('name', { length: 255 }).notNull(),
   description: text('description').notNull(),
-  ownerUserId: integer('owner_user_id')
+  ownerUserId: int('owner_user_id')
     .references(() => users.id)
     .notNull(),
-  membersCount: integer('members_count').notNull().default(1),
+  membersCount: int('members_count').notNull().default(1),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const directMessages = pgTable('direct_messages', {
-  id: serial('id').primaryKey(),
-  senderId: integer('sender_id')
+export const directMessages = mysqlTable('direct_messages', {
+  id: int('id').autoincrement().primaryKey(),
+  senderId: int('sender_id')
     .references(() => users.id)
     .notNull(),
-  receiverId: integer('receiver_id')
+  receiverId: int('receiver_id')
     .references(() => users.id)
     .notNull(),
   message: text('message').notNull(),
@@ -731,98 +738,100 @@ export const directMessages = pgTable('direct_messages', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const contentReports = pgTable('content_reports', {
-  id: serial('id').primaryKey(),
-  reporterId: integer('reporter_id')
+export const contentReports = mysqlTable('content_reports', {
+  id: int('id').autoincrement().primaryKey(),
+  reporterId: int('reporter_id')
     .references(() => users.id)
     .notNull(),
-  targetType: text('target_type').notNull(), // post | user | p2p_ad
-  targetId: integer('target_id').notNull(),
+  targetType: varchar('target_type', { length: 64 }).notNull(), // post | user | p2p_ad
+  targetId: int('target_id').notNull(),
   reason: text('reason').notNull(),
-  status: text('status').notNull().default('open'), // open | reviewed | dismissed
+  status: varchar('status', { length: 64 }).notNull().default('open'), // open | reviewed | dismissed
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 13. Mini-Apps Store & Developer Portal
-export const miniApps = pgTable('mini_apps', {
-  id: serial('id').primaryKey(),
-  developerUserId: integer('developer_user_id')
+export const miniApps = mysqlTable('mini_apps', {
+  id: int('id').autoincrement().primaryKey(),
+  developerUserId: int('developer_user_id')
     .references(() => users.id)
     .notNull(),
-  name: text('name').notNull(),
+  name: varchar('name', { length: 255 }).notNull(),
   description: text('description').notNull(),
-  category: text('category').notNull(),
-  permissionsJson: text('permissions_json').notNull().default('["read:balance"]'),
+  category: varchar('category', { length: 128 }).notNull(),
+  permissionsJson: text('permissions_json')
+    .notNull()
+    .$defaultFn(() => '["read:balance"]'),
   endpointUrl: text('endpoint_url').notNull(),
-  status: text('status').notNull().default('pending'), // pending | approved | rejected
-  ratingSum: integer('rating_sum').notNull().default(0),
-  ratingCount: integer('rating_count').notNull().default(0),
-  installCount: integer('install_count').notNull().default(0),
+  status: varchar('status', { length: 64 }).notNull().default('pending'), // pending | approved | rejected
+  ratingSum: int('rating_sum').notNull().default(0),
+  ratingCount: int('rating_count').notNull().default(0),
+  installCount: int('install_count').notNull().default(0),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const developerApiKeys = pgTable('developer_api_keys', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const developerApiKeys = mysqlTable('developer_api_keys', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  name: text('name').notNull(),
-  keyPrefix: text('key_prefix').notNull(),
-  keyHash: text('key_hash').notNull().unique(),
-  permissions: text('permissions').notNull().default('read'), // read | read_write
-  rateLimitPerMin: integer('rate_limit_per_min').notNull().default(60),
+  name: varchar('name', { length: 255 }).notNull(),
+  keyPrefix: varchar('key_prefix', { length: 64 }).notNull(),
+  keyHash: varchar('key_hash', { length: 191 }).notNull().unique(),
+  permissions: varchar('permissions', { length: 64 }).notNull().default('read'), // read | read_write
+  rateLimitPerMin: int('rate_limit_per_min').notNull().default(60),
   isSandbox: boolean('is_sandbox').notNull().default(false),
   isActive: boolean('is_active').notNull().default(true),
   lastUsedAt: timestamp('last_used_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const developerWebhooks = pgTable('developer_webhooks', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const developerWebhooks = mysqlTable('developer_webhooks', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
   url: text('url').notNull(),
   eventsJson: text('events_json').notNull(),
-  secretHash: text('secret_hash').notNull(),
+  secretHash: varchar('secret_hash', { length: 191 }).notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const apiUsageLogs = pgTable('api_usage_logs', {
-  id: serial('id').primaryKey(),
-  apiKeyId: integer('api_key_id')
+export const apiUsageLogs = mysqlTable('api_usage_logs', {
+  id: int('id').autoincrement().primaryKey(),
+  apiKeyId: int('api_key_id')
     .references(() => developerApiKeys.id)
     .notNull(),
-  endpoint: text('endpoint').notNull(),
-  method: text('method').notNull(),
-  statusCode: integer('status_code').notNull(),
-  latencyMs: integer('latency_ms').notNull(),
+  endpoint: varchar('endpoint', { length: 255 }).notNull(),
+  method: varchar('method', { length: 16 }).notNull(),
+  statusCode: int('status_code').notNull(),
+  latencyMs: int('latency_ms').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 14. Support & Audit Logs
-export const supportTickets = pgTable('support_tickets', {
-  id: serial('id').primaryKey(),
-  ticketRef: text('ticket_ref').notNull().unique(),
-  userId: integer('user_id')
+export const supportTickets = mysqlTable('support_tickets', {
+  id: int('id').autoincrement().primaryKey(),
+  ticketRef: varchar('ticket_ref', { length: 191 }).notNull().unique(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  subject: text('subject').notNull(),
-  category: text('category').notNull(),
-  priority: text('priority').notNull().default('normal'),
-  status: text('status').notNull().default('open'), // open | in_progress | resolved
-  assignedAdminId: integer('assigned_admin_id').references(() => users.id),
+  subject: varchar('subject', { length: 255 }).notNull(),
+  category: varchar('category', { length: 128 }).notNull(),
+  priority: varchar('priority', { length: 64 }).notNull().default('normal'),
+  status: varchar('status', { length: 64 }).notNull().default('open'), // open | in_progress | resolved
+  assignedAdminId: int('assigned_admin_id').references(() => users.id),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
-export const ticketMessages = pgTable('ticket_messages', {
-  id: serial('id').primaryKey(),
-  ticketId: integer('ticket_id')
+export const ticketMessages = mysqlTable('ticket_messages', {
+  id: int('id').autoincrement().primaryKey(),
+  ticketId: int('ticket_id')
     .references(() => supportTickets.id)
     .notNull(),
-  senderId: integer('sender_id')
+  senderId: int('sender_id')
     .references(() => users.id)
     .notNull(),
   isStaff: boolean('is_staff').notNull().default(false),
@@ -830,101 +839,100 @@ export const ticketMessages = pgTable('ticket_messages', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const auditLogs = pgTable('audit_logs', {
-  id: serial('id').primaryKey(),
-  actorUserId: integer('actor_user_id').references(() => users.id),
-  action: text('action').notNull(),
-  targetType: text('target_type').notNull(),
-  targetId: text('target_id').notNull(),
+export const auditLogs = mysqlTable('audit_logs', {
+  id: int('id').autoincrement().primaryKey(),
+  actorUserId: int('actor_user_id').references(() => users.id),
+  action: varchar('action', { length: 191 }).notNull(),
+  targetType: varchar('target_type', { length: 128 }).notNull(),
+  targetId: varchar('target_id', { length: 191 }).notNull(),
   detailsJson: text('details_json'),
-  ipAddress: text('ip_address'),
+  ipAddress: varchar('ip_address', { length: 128 }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // 15. Merchant Pay, Personal Budget, Price Alerts, Watchlists & Learn Center
-export const merchantPaymentRequests = pgTable('merchant_payment_requests', {
-  id: serial('id').primaryKey(),
-  requestCode: text('request_code').notNull().unique(),
-  merchantUserId: integer('merchant_user_id')
+export const merchantPaymentRequests = mysqlTable('merchant_payment_requests', {
+  id: int('id').autoincrement().primaryKey(),
+  requestCode: varchar('request_code', { length: 191 }).notNull().unique(),
+  merchantUserId: int('merchant_user_id')
     .references(() => users.id)
     .notNull(),
-  amountGco: numeric('amount_gco', { precision: 24, scale: 8 }).notNull(),
+  amountGco: decimal('amount_gco', { precision: 24, scale: 8 }).notNull(),
   description: text('description').notNull(),
-  status: text('status').notNull().default('open'), // open | paid | cancelled
-  payerUserId: integer('payer_user_id').references(() => users.id),
-  ledgerTxId: integer('ledger_tx_id').references(() => ledgerTransactions.id),
+  status: varchar('status', { length: 64 }).notNull().default('open'), // open | paid | cancelled
+  payerUserId: int('payer_user_id').references(() => users.id),
+  ledgerTxId: int('ledger_tx_id').references(() => ledgerTransactions.id),
   paidAt: timestamp('paid_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const budgetEntries = pgTable('budget_entries', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const budgetEntries = mysqlTable('budget_entries', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  type: text('type').notNull(), // income | expense
-  category: text('category').notNull(),
-  amountGco: numeric('amount_gco', { precision: 24, scale: 8 }).notNull(),
-  note: text('note').default(''),
-  monthKey: text('month_key').notNull(), // YYYY-MM
-  entryDate: text('entry_date').notNull(), // YYYY-MM-DD
+  type: varchar('type', { length: 32 }).notNull(), // income | expense
+  category: varchar('category', { length: 128 }).notNull(),
+  amountGco: decimal('amount_gco', { precision: 24, scale: 8 }).notNull(),
+  note: text('note').$defaultFn(() => ''),
+  monthKey: varchar('month_key', { length: 16 }).notNull(), // YYYY-MM
+  entryDate: varchar('entry_date', { length: 16 }).notNull(), // YYYY-MM-DD
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const budgetLimits = pgTable(
+export const budgetLimits = mysqlTable(
   'budget_limits',
   {
-    id: serial('id').primaryKey(),
-    userId: integer('user_id')
+    id: int('id').autoincrement().primaryKey(),
+    userId: int('user_id')
       .references(() => users.id)
       .notNull(),
-    category: text('category').notNull(),
-    limitGco: numeric('limit_gco', { precision: 24, scale: 8 }).notNull(),
-    monthKey: text('month_key').notNull(), // YYYY-MM
+    category: varchar('category', { length: 128 }).notNull(),
+    limitGco: decimal('limit_gco', { precision: 24, scale: 8 }).notNull(),
+    monthKey: varchar('month_key', { length: 16 }).notNull(), // YYYY-MM
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [uniqueIndex('budget_limit_user_cat_month_idx').on(table.userId, table.category, table.monthKey)]
 );
 
-export const priceAlerts = pgTable('price_alerts', {
-  id: serial('id').primaryKey(),
-  userId: integer('user_id')
+export const priceAlerts = mysqlTable('price_alerts', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id')
     .references(() => users.id)
     .notNull(),
-  coinId: integer('coin_id')
+  coinId: int('coin_id')
     .references(() => coins.id)
     .notNull(),
-  condition: text('condition').notNull(), // above_or_equal | below_or_equal
-  targetPriceGco: numeric('target_price_gco', { precision: 24, scale: 8 }).notNull(),
+  condition: varchar('condition', { length: 64 }).notNull(), // above_or_equal | below_or_equal
+  targetPriceGco: decimal('target_price_gco', { precision: 24, scale: 8 }).notNull(),
   isTriggered: boolean('is_triggered').notNull().default(false),
   triggeredAt: timestamp('triggered_at'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const learnArticles = pgTable('learn_articles', {
-  id: serial('id').primaryKey(),
-  category: text('category').notNull(), // news | tutorials | faq
-  title: text('title').notNull(),
-  summary: text('summary').default(''),
+export const learnArticles = mysqlTable('learn_articles', {
+  id: int('id').autoincrement().primaryKey(),
+  category: varchar('category', { length: 64 }).notNull(), // news | tutorials | faq
+  title: varchar('title', { length: 255 }).notNull(),
+  summary: text('summary').$defaultFn(() => ''),
   content: text('content').notNull(),
-  authorUserId: integer('author_user_id').references(() => users.id),
+  authorUserId: int('author_user_id').references(() => users.id),
   isPublished: boolean('is_published').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const userWatchlists = pgTable(
+export const userWatchlists = mysqlTable(
   'user_watchlists',
   {
-    id: serial('id').primaryKey(),
-    userId: integer('user_id')
+    id: int('id').autoincrement().primaryKey(),
+    userId: int('user_id')
       .references(() => users.id)
       .notNull(),
-    coinId: integer('coin_id')
+    coinId: int('coin_id')
       .references(() => coins.id)
       .notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [uniqueIndex('watchlist_user_coin_idx').on(table.userId, table.coinId)]
 );
-

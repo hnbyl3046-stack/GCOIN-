@@ -114,7 +114,7 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
     }
 
     // 1. Insert the coin record
-    const [coin] = await tx
+    const [{ id: coinId }] = await tx
       .insert(coins)
       .values({
         internalCoinId,
@@ -140,10 +140,11 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
         initialLiquidityCoin: formatUnits(initLiqCoinUnits),
         fingerprintHash,
       })
-      .returning();
+      .$returningId();
+    const [coin] = await tx.select().from(coins).where(eq(coins.id, coinId));
 
     // 2. Automatically create the 4 mandatory treasuries for this coin
-    const [coinTreasury] = await tx
+    const [{ id: coinTrId }] = await tx
       .insert(treasuries)
       .values({
         treasuryCode: `TR-${symbol}-MAIN`,
@@ -153,9 +154,10 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
         balanceCoinId: coin.id,
         ownerUserId: input.creatorUserId,
       })
-      .returning();
+      .$returningId();
+    const [coinTreasury] = await tx.select().from(treasuries).where(eq(treasuries.id, coinTrId));
 
-    const [creatorEarningsTreasury] = await tx
+    const [{ id: creatorTrId }] = await tx
       .insert(treasuries)
       .values({
         treasuryCode: `TR-${symbol}-CREATOR`,
@@ -165,9 +167,10 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
         balanceCoinId: gcoCoin.id,
         ownerUserId: input.creatorUserId,
       })
-      .returning();
+      .$returningId();
+    const [creatorEarningsTreasury] = await tx.select().from(treasuries).where(eq(treasuries.id, creatorTrId));
 
-    const [platformEarningsTreasury] = await tx
+    const [{ id: platformTrId }] = await tx
       .insert(treasuries)
       .values({
         treasuryCode: `TR-${symbol}-PLATFORM`,
@@ -177,9 +180,10 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
         balanceCoinId: gcoCoin.id,
         ownerUserId: null,
       })
-      .returning();
+      .$returningId();
+    const [platformEarningsTreasury] = await tx.select().from(treasuries).where(eq(treasuries.id, platformTrId));
 
-    const [liquidityReserveTreasury] = await tx
+    const [{ id: liqTrId }] = await tx
       .insert(treasuries)
       .values({
         treasuryCode: `TR-${symbol}-LIQ`,
@@ -189,7 +193,8 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
         balanceCoinId: gcoCoin.id,
         ownerUserId: null,
       })
-      .returning();
+      .$returningId();
+    const [liquidityReserveTreasury] = await tx.select().from(treasuries).where(eq(treasuries.id, liqTrId));
 
     // 3. Charge creation fee (5 GCO) from creator -> GCO Platform Earnings
     const gcoPlatformSplit = await buildFeeSplitPostings(
@@ -275,7 +280,7 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
     let pool = null;
     if (initLiqGcoUnits > 0n && initLiqCoinUnits > 0n) {
       const lpShares = sqrtBigInt(mulUnits(initLiqGcoUnits, initLiqCoinUnits));
-      const [createdPool] = await tx
+      const [{ id: createdPoolId }] = await tx
         .insert(liquidityPools)
         .values({
           coinId: coin.id,
@@ -284,7 +289,8 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
           reserveGco: formatUnits(initLiqGcoUnits),
           totalLpShares: formatUnits(lpShares),
         })
-        .returning();
+        .$returningId();
+      const [createdPool] = await tx.select().from(liquidityPools).where(eq(liquidityPools.id, createdPoolId));
       pool = createdPool;
 
       await tx.insert(liquidityPositions).values({
@@ -340,7 +346,7 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
       });
     } else {
       // Create empty pool ready for liquidity providers
-      const [createdPool] = await tx
+      const [{ id: createdPoolId }] = await tx
         .insert(liquidityPools)
         .values({
           coinId: coin.id,
@@ -349,7 +355,8 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
           reserveGco: '0.00000000',
           totalLpShares: '0.00000000',
         })
-        .returning();
+        .$returningId();
+      const [createdPool] = await tx.select().from(liquidityPools).where(eq(liquidityPools.id, createdPoolId));
       pool = createdPool;
     }
 
@@ -363,7 +370,7 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
       const endsAt = new Date(
         Date.now() + Math.max(1, Number(input.icoOptions.durationDays ?? 14)) * 86400_000
       );
-      const [createdIco] = await tx
+      const [{ id: createdIcoId }] = await tx
         .insert(icoCampaigns)
         .values({
           coinId: coin.id,
@@ -378,7 +385,8 @@ export async function createCoinWithEcosystem(input: CreateCoinInput) {
           hardCapGco: formatUnits(parseUnits(input.icoOptions.hardCapGco)),
           endsAt,
         })
-        .returning();
+        .$returningId();
+      const [createdIco] = await tx.select().from(icoCampaigns).where(eq(icoCampaigns.id, createdIcoId));
       ico = createdIco;
     }
 

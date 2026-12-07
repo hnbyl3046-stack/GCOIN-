@@ -100,7 +100,7 @@ export async function placeExchangeOrder(input: PlaceOrderInput) {
     }
 
     const orderRef = generateRef('ORD');
-    const [order] = await tx
+    const [{ id: orderId }] = await tx
       .insert(exchangeOrders)
       .values({
         orderRef,
@@ -118,7 +118,8 @@ export async function placeExchangeOrder(input: PlaceOrderInput) {
         reservedAmount: formatUnits(reservedUnits),
         status: isConditional ? 'pending_trigger' : 'open',
       })
-      .returning();
+      .$returningId();
+    const [order] = await tx.select().from(exchangeOrders).where(eq(exchangeOrders.id, orderId));
 
     await executeLedgerTx(tx, {
       txType: 'order_reserve',
@@ -324,7 +325,7 @@ async function matchOrderAgainstBook(
       ],
     });
 
-    const [createdTrade] = await tx
+    const [{ id: tradeId }] = await tx
       .insert(trades)
       .values({
         tradeRef: generateRef('TRD'),
@@ -340,7 +341,8 @@ async function matchOrderAgainstBook(
         feeGco: formatUnits(totalFeeGco),
         ledgerTxId: ledgerRes.transaction.id,
       })
-      .returning();
+      .$returningId();
+    const [createdTrade] = await tx.select().from(trades).where(eq(trades.id, tradeId));
 
     executedTrades.push(createdTrade);
     lastTradePriceUnits = matchPrice;
@@ -534,11 +536,11 @@ export async function cancelExchangeOrder(userId: number, orderId: number, isAdm
       });
     }
 
-    const [updated] = await tx
+    await tx
       .update(exchangeOrders)
       .set({ status: 'cancelled', reservedAmount: '0.00000000', updatedAt: new Date() })
-      .where(eq(exchangeOrders.id, order.id))
-      .returning();
+      .where(eq(exchangeOrders.id, order.id));
+    const [updated] = await tx.select().from(exchangeOrders).where(eq(exchangeOrders.id, order.id));
 
     return updated;
   });

@@ -17,14 +17,14 @@ interface Props {
 }
 
 export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
-  const [dbMode, setDbMode] = useState<'url' | 'fields'>('url');
+  const [dbMode, setDbMode] = useState<'url' | 'fields'>('fields');
   const [databaseUrl, setDatabaseUrl] = useState('');
-  const [host, setHost] = useState('127.0.0.1');
-  const [port, setPort] = useState('5432');
+  const [host, setHost] = useState('localhost');
+  const [port, setPort] = useState('3306');
   const [database, setDatabase] = useState('');
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
-  const [useSsl, setUseSsl] = useState(true);
+  const [useSsl, setUseSsl] = useState(false);
 
   const [appName, setAppName] = useState('محفظة جي كوين');
   const [adminEmail, setAdminEmail] = useState('');
@@ -51,7 +51,7 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
           payload.useSsl = useSsl;
         } else {
           payload.host = host;
-          payload.port = Number(port || 5432);
+          payload.port = Number(port || 3306);
           payload.database = database;
           payload.user = user;
           payload.password = password;
@@ -113,7 +113,7 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-2 font-bold text-[#111827] dark:text-slate-200">
               <Database className="w-4 h-4 text-[#9A7209]" />
-              <span>قاعدة بيانات PostgreSQL</span>
+              <span>قاعدة بيانات MySQL</span>
             </span>
             <span
               className={`font-bold ${
@@ -146,18 +146,9 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
             <div className="space-y-3 pt-1 border-t border-[#ECEEF2] dark:border-slate-800">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-extrabold text-[#111827] dark:text-white">
-                  1. ربط قاعدة بيانات PostgreSQL
+                  1. ربط قاعدة بيانات MySQL
                 </p>
                 <div className="gc-pill-track flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setDbMode('url')}
-                    className={`px-3 py-1 text-[11px] rounded-full ${
-                      dbMode === 'url' ? 'gc-pill-active' : 'text-[#6B7280]'
-                    }`}
-                  >
-                    رابط الاتصال
-                  </button>
                   <button
                     type="button"
                     onClick={() => setDbMode('fields')}
@@ -167,13 +158,22 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
                   >
                     حقول منفصلة
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setDbMode('url')}
+                    className={`px-3 py-1 text-[11px] rounded-full ${
+                      dbMode === 'url' ? 'gc-pill-active' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    رابط الاتصال
+                  </button>
                 </div>
               </div>
 
               {dbMode === 'url' ? (
                 <div>
                   <label className="block text-xs font-bold text-[#6B7280] mb-1">
-                    رابط PostgreSQL (DATABASE_URL)
+                    رابط MySQL (DATABASE_URL)
                   </label>
                   <input
                     type="text"
@@ -181,7 +181,7 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
                     dir="ltr"
                     value={databaseUrl}
                     onChange={(e) => setDatabaseUrl(e.target.value)}
-                    placeholder="postgresql://user:password@host:5432/dbname"
+                    placeholder="mysql://user:password@localhost:3306/dbname"
                     className="gc-input font-mono-num"
                   />
                 </div>
@@ -251,7 +251,7 @@ export const InstallerScreen: React.FC<Props> = ({ status, onCompleted }) => {
                   onChange={(e) => setUseSsl(e.target.checked)}
                   className="rounded accent-[#9A7209]"
                 />
-                <span>تفعيل الاتصال المشفر SSL (موصى به للقواعد السحابية)</span>
+                <span>تفعيل الاتصال المشفر SSL (للقواعد السحابية فقط — اتركه مغلقاً في هوستنجر المحلي)</span>
               </label>
             </div>
           )}

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, type DbOrTx } from '../db/index.ts';
 import {
   coins,
@@ -62,7 +62,7 @@ export async function ensureWalletRow(tx: DbOrTx, userId: number, coinId: number
     .where(and(eq(wallets.userId, userId), eq(wallets.coinId, coinId)));
   if (existing.length > 0) return existing[0];
 
-  const inserted = await tx
+  await tx
     .insert(wallets)
     .values({
       userId,
@@ -72,10 +72,8 @@ export async function ensureWalletRow(tx: DbOrTx, userId: number, coinId: number
       frozenBalance: '0.00000000',
       totalCostBasisGco: '0.00000000',
     })
-    .onConflictDoNothing()
-    .returning();
+    .onDuplicateKeyUpdate({ set: { id: sql`${wallets.id}` } });
 
-  if (inserted.length > 0) return inserted[0];
   const retry = await tx
     .select()
     .from(wallets)
@@ -121,7 +119,7 @@ export async function executeLedgerTx(tx: DbOrTx, params: ExecuteLedgerTxParams)
   }
 
   const txRef = generateRef('TX');
-  const [createdTx] = await tx
+  const [{ id: createdTxId }] = await tx
     .insert(ledgerTransactions)
     .values({
       txRef,
@@ -137,7 +135,12 @@ export async function executeLedgerTx(tx: DbOrTx, params: ExecuteLedgerTxParams)
       platformShareGco: formatUnits(params.platformShareGco ?? 0n),
       creatorShareGco: formatUnits(params.creatorShareGco ?? 0n),
     })
-    .returning();
+    .$returningId();
+
+  const [createdTx] = await tx
+    .select()
+    .from(ledgerTransactions)
+    .where(eq(ledgerTransactions.id, createdTxId));
 
   for (const p of params.postings) {
     if (p.amountUnits === 0n) continue;
@@ -163,19 +166,22 @@ export async function executeLedgerTx(tx: DbOrTx, params: ExecuteLedgerTxParams)
     if (p.accountType === 'user_wallet') {
       if (!p.userId) throw new Error('userId required for user_wallet posting');
       await ensureWalletRow(tx, p.userId, p.coinId);
-      // Row lock via FOR UPDATE
-      const locked = await tx.execute(
-        sql`SELECT * FROM wallets WHERE user_id = ${p.userId} AND coin_id = ${p.coinId} FOR UPDATE`
-      );
-      const row = locked.rows[0] as Record<string, string>;
-      const col =
-        bucket === 'available'
-          ? 'available_balance'
-          : bucket === 'reserved'
-            ? 'reserved_balance'
-            : 'frozen_balance';
 
-      const beforeUnits = parseUnits(row[col]);
+      // Row lock via InnoDB FOR UPDATE
+      const [row] = await tx
+        .select()
+        .from(wallets)
+        .where(and(eq(wallets.userId, p.userId), eq(wallets.coinId, p.coinId)))
+        .for('update');
+
+      const rawBefore =
+        bucket === 'available'
+          ? row.availableBalance
+          : bucket === 'reserved'
+            ? row.reservedBalance
+            : row.frozenBalance;
+
+      const beforeUnits = parseUnits(rawBefore);
       const afterUnits =
         p.direction === 'credit' ? beforeUnits + p.amountUnits : beforeUnits - p.amountUnits;
 
@@ -183,7 +189,7 @@ export async function executeLedgerTx(tx: DbOrTx, params: ExecuteLedgerTxParams)
         throw new Error(`Insufficient ${bucket} balance in wallet (coinId=${p.coinId})`);
       }
 
-      const currentCostBasis = parseUnits(row.total_cost_basis_gco);
+      const currentCostBasis = parseUnits(row.totalCostBasisGco);
       let nextCostBasis = currentCostBasis + (p.costBasisDeltaUnits ?? 0n);
       if (nextCostBasis < 0n) nextCostBasis = 0n;
 
@@ -196,12 +202,12 @@ export async function executeLedgerTx(tx: DbOrTx, params: ExecuteLedgerTxParams)
           totalCostBasisGco: formatUnits(nextCostBasis),
           updatedAt: new Date(),
         })
-        .where(eq(wallets.id, Number(row.id)));
+        .where(eq(wallets.id, row.id));
 
       await tx.insert(ledgerEntries).values({
         transactionId: createdTx.id,
         accountType: 'user_wallet',
-        walletId: Number(row.id),
+        walletId: row.id,
         treasuryId: null,
         bucket,
         coinId: p.coinId,
@@ -216,23 +222,24 @@ export async function executeLedgerTx(tx: DbOrTx, params: ExecuteLedgerTxParams)
 
     if (p.accountType === 'treasury') {
       if (!p.treasuryId) throw new Error('treasuryId required for treasury posting');
-      const locked = await tx.execute(
-        sql`SELECT * FROM treasuries WHERE id = ${p.treasuryId} FOR UPDATE`
-      );
-      const row = locked.rows[0] as Record<string, string>;
+      const [row] = await tx
+        .select()
+        .from(treasuries)
+        .where(eq(treasuries.id, p.treasuryId))
+        .for('update');
       if (!row) throw new Error(`Treasury ${p.treasuryId} not found`);
 
-      const col = bucket === 'reserved' ? 'reserved_balance' : 'available_balance';
-      const beforeUnits = parseUnits(row[col]);
+      const rawBefore = bucket === 'reserved' ? row.reservedBalance : row.availableBalance;
+      const beforeUnits = parseUnits(rawBefore);
       const afterUnits =
         p.direction === 'credit' ? beforeUnits + p.amountUnits : beforeUnits - p.amountUnits;
 
       if (afterUnits < 0n) {
-        throw new Error(`Insufficient balance in treasury ${row.treasury_code}`);
+        throw new Error(`Insufficient balance in treasury ${row.treasuryCode}`);
       }
 
-      const prevRev = parseUnits(row.total_revenue);
-      const prevExp = parseUnits(row.total_expense);
+      const prevRev = parseUnits(row.totalRevenue);
+      const prevExp = parseUnits(row.totalExpense);
       const isInternalTransfer = bucket === 'reserved';
       const nextRev =
         p.direction === 'credit' && !isInternalTransfer ? prevRev + p.amountUnits : prevRev;
@@ -273,7 +280,8 @@ export async function executeLedgerTx(tx: DbOrTx, params: ExecuteLedgerTxParams)
 export async function getPlatformSettingsRow(tx: DbOrTx = db) {
   const rows = await tx.select().from(platformSettings).limit(1);
   if (rows.length > 0) return rows[0];
-  const [created] = await tx.insert(platformSettings).values({}).returning();
+  const [{ id }] = await tx.insert(platformSettings).values({}).$returningId();
+  const [created] = await tx.select().from(platformSettings).where(eq(platformSettings.id, id));
   return created;
 }
 
@@ -391,7 +399,7 @@ export async function buildFeeSplitPostings(
 
 export async function recordAndDispatchNotifications(items: PendingWsNotification[]) {
   if (items.length === 0) return;
-  const inserted = await db
+  const insertedIds = await db
     .insert(notifications)
     .values(
       items.map((n) => ({
@@ -403,7 +411,13 @@ export async function recordAndDispatchNotifications(items: PendingWsNotificatio
         metadataJson: n.metadata ? JSON.stringify(n.metadata) : null,
       }))
     )
-    .returning();
+    .$returningId();
+
+  const idList = insertedIds.map((r) => r.id);
+  const inserted =
+    idList.length > 0
+      ? await db.select().from(notifications).where(inArray(notifications.id, idList))
+      : [];
 
   for (const row of inserted) {
     if (row.targetRole === 'admin') {

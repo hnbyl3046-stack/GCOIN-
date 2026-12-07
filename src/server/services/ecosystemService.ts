@@ -203,10 +203,11 @@ export async function addLiquidityToPool(params: {
 
     let [pool] = await tx.select().from(liquidityPools).where(eq(liquidityPools.coinId, coin.id));
     if (!pool) {
-      const [created] = await tx
+      const [{ id: createdPoolId }] = await tx
         .insert(liquidityPools)
         .values({ coinId: coin.id, quoteCoinId: gcoCoin.id })
-        .returning();
+        .$returningId();
+      const [created] = await tx.select().from(liquidityPools).where(eq(liquidityPools.id, createdPoolId));
       pool = created;
     }
 
@@ -491,7 +492,7 @@ export async function subscribeToIco(params: {
       ],
     });
 
-    const [contribution] = await tx
+    const [{ id: contribId }] = await tx
       .insert(icoContributions)
       .values({
         campaignId: campaign.id,
@@ -500,7 +501,8 @@ export async function subscribeToIco(params: {
         allocatedCoin: formatUnits(allocatedCoinUnits),
         status: 'frozen',
       })
-      .returning();
+      .$returningId();
+    const [contribution] = await tx.select().from(icoContributions).where(eq(icoContributions.id, contribId));
 
     await tx
       .update(icoCampaigns)
@@ -670,7 +672,7 @@ export async function createDepositOrWithdrawal(params: {
     const gcoCoin = await getGcoCoin(tx);
     const requestRef = generateRef(params.type === 'deposit' ? 'DEP' : 'WDR');
 
-    const [reqRow] = await tx
+    const [{ id: reqRowId }] = await tx
       .insert(depositsWithdrawals)
       .values({
         requestRef,
@@ -683,7 +685,8 @@ export async function createDepositOrWithdrawal(params: {
         proofReference: params.proofReference?.trim() || null,
         status: 'pending',
       })
-      .returning();
+      .$returningId();
+    const [reqRow] = await tx.select().from(depositsWithdrawals).where(eq(depositsWithdrawals.id, reqRowId));
 
     if (params.type === 'withdrawal') {
       await executeLedgerTx(tx, {
@@ -847,7 +850,7 @@ export async function reviewDepositOrWithdrawal(params: {
       }
     }
 
-    const [saved] = await tx
+    await tx
       .update(depositsWithdrawals)
       .set({
         status: params.decision,
@@ -856,8 +859,8 @@ export async function reviewDepositOrWithdrawal(params: {
         ledgerTxId,
         updatedAt: new Date(),
       })
-      .where(eq(depositsWithdrawals.id, reqRow.id))
-      .returning();
+      .where(eq(depositsWithdrawals.id, reqRow.id));
+    const [saved] = await tx.select().from(depositsWithdrawals).where(eq(depositsWithdrawals.id, reqRow.id));
 
     await tx.insert(auditLogs).values({
       actorUserId: params.adminUserId,
@@ -947,7 +950,7 @@ export async function initiateP2pTrade(params: {
       .set({ availableAmount: formatUnits(parseUnits(ad.availableAmount) - amountUnits) })
       .where(eq(p2pAds.id, ad.id));
 
-    const [createdTrade] = await tx
+    const [{ id: createdTradeId }] = await tx
       .insert(p2pTrades)
       .values({
         tradeRef,
@@ -962,7 +965,8 @@ export async function initiateP2pTrade(params: {
         escrowAmount: formatUnits(amountUnits),
         status: 'pending_payment',
       })
-      .returning();
+      .$returningId();
+    const [createdTrade] = await tx.select().from(p2pTrades).where(eq(p2pTrades.id, createdTradeId));
 
     await tx.insert(p2pMessages).values({
       p2pTradeId: createdTrade.id,
@@ -1112,15 +1116,15 @@ export async function releaseP2pEscrow(params: {
       postings,
     });
 
-    const [saved] = await tx
+    await tx
       .update(p2pTrades)
       .set({
         status: 'released',
         resolvedByAdminId: params.isAdmin ? params.actorUserId : null,
         updatedAt: new Date(),
       })
-      .where(eq(p2pTrades.id, trade.id))
-      .returning();
+      .where(eq(p2pTrades.id, trade.id));
+    const [saved] = await tx.select().from(p2pTrades).where(eq(p2pTrades.id, trade.id));
 
     notificationsToSend.push({
       userId: trade.buyerId,
@@ -1197,11 +1201,11 @@ export async function cancelP2pTrade(params: {
         .where(eq(p2pAds.id, ad.id));
     }
 
-    const [saved] = await tx
+    await tx
       .update(p2pTrades)
       .set({ status: 'cancelled', updatedAt: new Date() })
-      .where(eq(p2pTrades.id, trade.id))
-      .returning();
+      .where(eq(p2pTrades.id, trade.id));
+    const [saved] = await tx.select().from(p2pTrades).where(eq(p2pTrades.id, trade.id));
     return saved;
   });
 
@@ -1315,7 +1319,7 @@ export async function subscribeEarnProduct(params: {
     const maturesAt =
       prod.durationDays > 0 ? new Date(Date.now() + prod.durationDays * 86400_000) : null;
 
-    const [created] = await tx
+    const [{ id: createdSubId }] = await tx
       .insert(earnSubscriptions)
       .values({
         productId: prod.id,
@@ -1324,7 +1328,8 @@ export async function subscribeEarnProduct(params: {
         status: 'active',
         maturesAt,
       })
-      .returning();
+      .$returningId();
+    const [created] = await tx.select().from(earnSubscriptions).where(eq(earnSubscriptions.id, createdSubId));
 
     return created;
   });
@@ -1414,11 +1419,11 @@ export async function redeemEarnSubscription(params: { userId: number; subscript
       postings,
     });
 
-    const [saved] = await tx
+    await tx
       .update(earnSubscriptions)
       .set({ status: 'redeemed', earnedReward: formatUnits(rewardUnits) })
-      .where(eq(earnSubscriptions.id, sub.id))
-      .returning();
+      .where(eq(earnSubscriptions.id, sub.id));
+    const [saved] = await tx.select().from(earnSubscriptions).where(eq(earnSubscriptions.id, sub.id));
 
     return saved;
   });
@@ -1445,7 +1450,7 @@ export async function createProjectWithTreasury(params: {
     const slug = `${params.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}-${Date.now().toString(36)}`;
     const treasuryCode = `TR-PROJ-${Date.now().toString(36).toUpperCase()}`;
 
-    const [projTreasury] = await tx
+    const [{ id: projTreasuryId }] = await tx
       .insert(treasuries)
       .values({
         treasuryCode,
@@ -1458,9 +1463,10 @@ export async function createProjectWithTreasury(params: {
         financialGoal: formatUnits(goalUnits),
         isShared: true,
       })
-      .returning();
+      .$returningId();
+    const [projTreasury] = await tx.select().from(treasuries).where(eq(treasuries.id, projTreasuryId));
 
-    const [project] = await tx
+    const [{ id: projectId }] = await tx
       .insert(projects)
       .values({
         slug,
@@ -1473,7 +1479,8 @@ export async function createProjectWithTreasury(params: {
         equityOfferedPct: formatUnits(parseUnits(params.equityOfferedPct), 4),
         coverImage: '/src/assets/images/project_showcase_card_1796506369582.jpg',
       })
-      .returning();
+      .$returningId();
+    const [project] = await tx.select().from(projects).where(eq(projects.id, projectId));
 
     await tx
       .update(treasuries)
@@ -1536,7 +1543,7 @@ export async function fundProject(params: {
     const sharePct =
       goal > 0n ? (amountUnits * parseUnits(project.equityOfferedPct)) / goal : 0n;
 
-    const [contrib] = await tx
+    const [{ id: contribId }] = await tx
       .insert(projectContributions)
       .values({
         projectId: project.id,
@@ -1544,7 +1551,8 @@ export async function fundProject(params: {
         amountGco: formatUnits(amountUnits),
         sharePct: formatUnits(sharePct, 4),
       })
-      .returning();
+      .$returningId();
+    const [contrib] = await tx.select().from(projectContributions).where(eq(projectContributions.id, contribId));
 
     await tx
       .update(projects)
@@ -1719,7 +1727,7 @@ export async function acceptOtcOfferInstant(params: {
       })
       .where(eq(p2pAds.id, ad.id));
 
-    const [createdTrade] = await tx
+    const [{ id: createdTradeId }] = await tx
       .insert(p2pTrades)
       .values({
         tradeRef,
@@ -1734,7 +1742,8 @@ export async function acceptOtcOfferInstant(params: {
         escrowAmount: formatUnits(amountUnits),
         status: 'released',
       })
-      .returning();
+      .$returningId();
+    const [createdTrade] = await tx.select().from(p2pTrades).where(eq(p2pTrades.id, createdTradeId));
 
     notificationsToSend.push({
       userId: ad.userId,

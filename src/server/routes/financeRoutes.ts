@@ -282,7 +282,7 @@ financeRouter.patch('/coins/:id', async (req: AuthedRequest, res) => {
       return res.status(403).json({ error: 'Only the coin creator or admin can update coin info' });
     }
     const { description, telegramUrl, twitterUrl, websiteUrl } = req.body ?? {};
-    const [updated] = await db
+    await db
       .update(coins)
       .set({
         ...(description !== undefined ? { description: String(description).trim() } : {}),
@@ -290,8 +290,8 @@ financeRouter.patch('/coins/:id', async (req: AuthedRequest, res) => {
         ...(twitterUrl !== undefined ? { twitterUrl: String(twitterUrl).trim() || null } : {}),
         ...(websiteUrl !== undefined ? { websiteUrl: String(websiteUrl).trim() || null } : {}),
       })
-      .where(eq(coins.id, coinId))
-      .returning();
+      .where(eq(coins.id, coinId));
+    const [updated] = await db.select().from(coins).where(eq(coins.id, coinId));
     res.json({ coin: updated });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to update coin' });
@@ -406,7 +406,7 @@ financeRouter.post('/treasuries', async (req: AuthedRequest, res) => {
       const gco = await getGcoCoin(tx);
       const selectedCoinId = coinId ? Number(coinId) : gco.id;
       const code = `TR-USR-${Date.now().toString(36).toUpperCase()}`;
-      const [tr] = await tx
+      const [{ id: trId }] = await tx
         .insert(treasuries)
         .values({
           treasuryCode: code,
@@ -421,7 +421,8 @@ financeRouter.post('/treasuries', async (req: AuthedRequest, res) => {
           note: note ? String(note).trim() : '',
           isShared: normalizedType === 'business_treasury',
         })
-        .returning();
+        .$returningId();
+      const [tr] = await tx.select().from(treasuries).where(eq(treasuries.id, trId));
 
       const depositUnits = parseUnits(initialDepositGco ?? 0);
       if (depositUnits > 0n) {
@@ -571,7 +572,7 @@ financeRouter.post('/treasuries/:id/approvals', async (req: AuthedRequest, res) 
       .where(eq(users.username, String(recipientUsername || '').trim()));
     if (!recipient) return res.status(404).json({ error: 'Recipient not found' });
 
-    const [created] = await db
+    const [{ id: approvalId }] = await db
       .insert(treasuryApprovals)
       .values({
         treasuryId,
@@ -581,7 +582,8 @@ financeRouter.post('/treasuries/:id/approvals', async (req: AuthedRequest, res) 
         amount: formatUnits(parseUnits(amount)),
         purpose: String(purpose || 'Business Expense'),
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(treasuryApprovals).where(eq(treasuryApprovals.id, approvalId));
 
     res.status(201).json({ approval: created });
   } catch (err: any) {
@@ -638,11 +640,11 @@ financeRouter.post('/treasury-approvals/:id/decide', async (req: AuthedRequest, 
         });
       }
 
-      const [saved] = await tx
+      await tx
         .update(treasuryApprovals)
         .set({ status: decision, approvedByUserId: req.authUser!.id })
-        .where(eq(treasuryApprovals.id, appRow.id))
-        .returning();
+        .where(eq(treasuryApprovals.id, appRow.id));
+      const [saved] = await tx.select().from(treasuryApprovals).where(eq(treasuryApprovals.id, appRow.id));
       return saved;
     });
 
@@ -682,7 +684,7 @@ financeRouter.post('/scheduled-transfers', async (req: AuthedRequest, res) => {
       ? new Date(Date.now() + days * 86400_000)
       : parsedNext;
 
-    const [created] = await db
+    const [{ id: schedId }] = await db
       .insert(scheduledTransfers)
       .values({
         userId: req.authUser!.id,
@@ -693,7 +695,8 @@ financeRouter.post('/scheduled-transfers', async (req: AuthedRequest, res) => {
         note: note ? String(note).trim() : '',
         nextRunAt: validNext,
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(scheduledTransfers).where(eq(scheduledTransfers.id, schedId));
 
     res.status(201).json({ scheduledTransfer: created });
   } catch (err: any) {
@@ -789,7 +792,7 @@ financeRouter.post('/merchant-pay', async (req: AuthedRequest, res) => {
     if (!description) return res.status(400).json({ error: 'Order description is required' });
 
     const requestCode = generateRef('PAY').slice(0, 14);
-    const [created] = await db
+    const [{ id: reqCreatedId }] = await db
       .insert(merchantPaymentRequests)
       .values({
         requestCode,
@@ -798,7 +801,8 @@ financeRouter.post('/merchant-pay', async (req: AuthedRequest, res) => {
         description,
         status: 'open',
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(merchantPaymentRequests).where(eq(merchantPaymentRequests.id, reqCreatedId));
 
     res.status(201).json({ request: created });
   } catch (err: any) {
@@ -877,7 +881,7 @@ financeRouter.post('/merchant-pay/:code/pay', async (req: AuthedRequest, res) =>
         ],
       });
 
-      const [updated] = await tx
+      await tx
         .update(merchantPaymentRequests)
         .set({
           status: 'paid',
@@ -885,8 +889,8 @@ financeRouter.post('/merchant-pay/:code/pay', async (req: AuthedRequest, res) =>
           ledgerTxId: ledgerRes.transaction.id,
           paidAt: new Date(),
         })
-        .where(eq(merchantPaymentRequests.id, reqRow.id))
-        .returning();
+        .where(eq(merchantPaymentRequests.id, reqRow.id));
+      const [updated] = await tx.select().from(merchantPaymentRequests).where(eq(merchantPaymentRequests.id, reqRow.id));
 
       return updated;
     });
@@ -910,18 +914,24 @@ financeRouter.post('/merchant-pay/:code/pay', async (req: AuthedRequest, res) =>
 });
 
 financeRouter.post('/merchant-pay/:id/cancel', async (req: AuthedRequest, res) => {
-  const [updated] = await db
-    .update(merchantPaymentRequests)
-    .set({ status: 'cancelled' })
+  const reqId = Number(req.params.id);
+  const [existing] = await db
+    .select()
+    .from(merchantPaymentRequests)
     .where(
       and(
-        eq(merchantPaymentRequests.id, Number(req.params.id)),
+        eq(merchantPaymentRequests.id, reqId),
         eq(merchantPaymentRequests.merchantUserId, req.authUser!.id),
         eq(merchantPaymentRequests.status, 'open')
       )
     )
-    .returning();
-  if (!updated) return res.status(404).json({ error: 'Open payment request not found' });
+    .limit(1);
+  if (!existing) return res.status(404).json({ error: 'Open payment request not found' });
+  await db
+    .update(merchantPaymentRequests)
+    .set({ status: 'cancelled' })
+    .where(eq(merchantPaymentRequests.id, reqId));
+  const [updated] = await db.select().from(merchantPaymentRequests).where(eq(merchantPaymentRequests.id, reqId));
   res.json({ request: updated });
 });
 
@@ -990,7 +1000,7 @@ financeRouter.post('/budget/entries', async (req: AuthedRequest, res) => {
     const cleanDate = String(entryDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
     const monthKey = cleanDate.slice(0, 7);
 
-    const [created] = await db
+    const [{ id: createdEntryId }] = await db
       .insert(budgetEntries)
       .values({
         userId,
@@ -1001,7 +1011,8 @@ financeRouter.post('/budget/entries', async (req: AuthedRequest, res) => {
         monthKey,
         entryDate: cleanDate,
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(budgetEntries).where(eq(budgetEntries.id, createdEntryId));
 
     // Notify if spending limit exceeded
     if (cleanType === 'expense') {
@@ -1080,15 +1091,15 @@ financeRouter.post('/budget/limits', async (req: AuthedRequest, res) => {
       .limit(1);
 
     if (existing.length > 0) {
-      const [updated] = await db
+      await db
         .update(budgetLimits)
         .set({ limitGco: formatUnits(limitUnits) })
-        .where(eq(budgetLimits.id, existing[0].id))
-        .returning();
+        .where(eq(budgetLimits.id, existing[0].id));
+      const [updated] = await db.select().from(budgetLimits).where(eq(budgetLimits.id, existing[0].id));
       return res.json({ limit: updated });
     }
 
-    const [created] = await db
+    const [{ id: createdLimId }] = await db
       .insert(budgetLimits)
       .values({
         userId,
@@ -1096,7 +1107,8 @@ financeRouter.post('/budget/limits', async (req: AuthedRequest, res) => {
         limitGco: formatUnits(limitUnits),
         monthKey,
       })
-      .returning();
+      .$returningId();
+    const [created] = await db.select().from(budgetLimits).where(eq(budgetLimits.id, createdLimId));
     res.status(201).json({ limit: created });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to set budget limit' });

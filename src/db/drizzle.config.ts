@@ -3,37 +3,40 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-const connectionString = process.env.DATABASE_URL?.trim();
-const sqlHost = (process.env.SQL_HOST || process.env.PGHOST || '').trim();
-const sqlDbName = (process.env.SQL_DB_NAME || process.env.PGDATABASE || '').trim();
-const user = (process.env.SQL_ADMIN_USER || process.env.SQL_USER || process.env.PGUSER || '').trim();
-const password = process.env.SQL_ADMIN_PASSWORD ?? process.env.SQL_PASSWORD ?? process.env.PGPASSWORD ?? '';
-const port = Number(process.env.SQL_PORT || process.env.PGPORT || 5432);
-const useSsl =
-  process.env.DATABASE_SSL === 'true' ||
-  process.env.SQL_SSL === 'true' ||
-  (connectionString ? connectionString.includes('sslmode=require') : false);
+const clean = (v?: string) => {
+  if (!v) return '';
+  const s = v.trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1).trim();
+  }
+  return s;
+};
 
-if (!connectionString && (!sqlHost || !sqlDbName || !user)) {
-  throw new Error('DATABASE_URL or SQL_HOST/SQL_DB_NAME/SQL_USER must be set in environment variables.');
+const connectionString = clean(process.env.DATABASE_URL) || clean(process.env.MYSQL_URL);
+const host = clean(process.env.DB_HOST) || clean(process.env.MYSQL_HOST) || clean(process.env.SQL_HOST);
+const database = clean(process.env.DB_NAME) || clean(process.env.MYSQL_DATABASE) || clean(process.env.SQL_DB_NAME);
+const user = clean(process.env.DB_USER) || clean(process.env.MYSQL_USER) || clean(process.env.SQL_USER);
+const password = clean(process.env.DB_PASSWORD) || clean(process.env.MYSQL_PASSWORD) || clean(process.env.SQL_PASSWORD);
+const port = Number(clean(process.env.DB_PORT) || clean(process.env.MYSQL_PORT) || clean(process.env.SQL_PORT) || 3306) || 3306;
+
+if (!connectionString && (!host || !database || !user)) {
+  throw new Error('DATABASE_URL (mysql://...) or DB_HOST/DB_NAME/DB_USER must be set in environment variables.');
 }
 
 export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
-  dialect: 'postgresql',
-  schemaFilter: ['public'],
+  dialect: 'mysql',
   dbCredentials: connectionString
     ? {
         url: connectionString,
       }
     : {
-        host: sqlHost,
+        host,
         port,
         user,
         password,
-        database: sqlDbName,
-        ssl: useSsl ? 'require' : false,
+        database,
       },
   verbose: true,
 });

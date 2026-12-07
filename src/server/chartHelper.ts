@@ -110,7 +110,7 @@ function generateCryptoBaselineCandles(
 }
 
 /**
- * Builds 36 crypto OHLCV candlesticks from actual PostgreSQL trades.
+ * Builds 36 crypto OHLCV candlesticks from actual MySQL trades.
  * Preserves 100% of real trade candles; pads leading historical bars when fewer than 36 buckets exist,
  * and constructs deterministic stablecoin / anchor candles when a coin has zero trades yet.
  */
